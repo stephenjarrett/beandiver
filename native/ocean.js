@@ -2,7 +2,7 @@
 function createOcean(g, S) {
   const { T, W, H } = S, random = S.rng(731), schools = createSchools();
   const optics = createWaterPass(g, S);
-  const key = 'deepbean.native.effects', modes = ['Auto', 'High', 'Low', 'Off'];
+  const key = storagePrefix + 'effects', modes = ['Auto', 'High', 'Low', 'Off'];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let mode = 0, level = 0, t = 0, elapsed = 0, frames = 0, auto = 2, slow = 0, fast = 0;
   try { mode = Math.max(0, modes.indexOf(localStorage.getItem(key))); } catch (_) {}

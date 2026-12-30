@@ -3,12 +3,12 @@
   const S = Sim, A = Art, { T, W, H } = S;
   const $ = id => document.getElementById(id), cv = $('view'), g = await startRenderer(cv);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const RUN = /[?&]run\b/.test(location.search), NEAR = /[?&]almost\b/.test(location.search), KEY = RUN ? 'deepbean.native.run.v1' : NEAR ? 'deepbean.native.almost.v1' : 'deepbean.native.save.v1'; // ?run: a second save from nothing, with its times written down
+  const RUN = /[?&]run\b/.test(location.search), NEAR = /[?&]almost\b/.test(location.search), KEY = storagePrefix + (RUN ? 'run.v1' : NEAR ? 'almost.v1' : 'save.v1'); // ?run: a second save from nothing, with its times written down
 
   // ------------------------------------------------------------ save
   let save = S.newSave();
   if (NEAR) save = S.nearly(); // ?almost: a third save, one minnow away from everything
-  if (/[?&](run|almost)=new\b/.test(location.search)) { try { localStorage.removeItem(KEY); history.replaceState(null, '', location.pathname + (RUN ? '?run' : '?almost')); } catch (e) { /* no storage: it is new anyway */ } } // start the run again
+  if (/[?&](run|almost)=new\b/.test(location.search)) { try { localStorage.removeItem(KEY); history.replaceState(null, '', location.pathname + (RUN ? '?run' : '?almost') + (previewSlot ? '&slot=native' : '')); } catch (e) { /* no storage: it is new anyway */ } } // start the run again
   const adopt = d => { if (d && d.gear) {
     save = { ...S.newSave(), ...d, gear: { ...S.newSave().gear, ...d.gear }, fit: d.fit }; S.refit(save);
     if (!d.kit) { const i = d.gear.bag || 0, was = i < 5 ? [16, 26, 40, 58, 80][i] : 80 + 18 * (i - 4); while (S.level('bag', save.gear.bag) < was) save.gear.bag++; } // there are more bags now: nobody's shrinks
