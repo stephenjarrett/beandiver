@@ -242,7 +242,7 @@ function createOcean(g, S) {
     const b = bubbles[next]; next = (next + 1) % bubbles.length;
     b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.life = 1.3 + random(); b.r = 0.9 + random() * 1.9;
   }
-  function terrain(s, cam, hw, hh, dt, k, diving, sea) {
+  function terrain(s, cam, hw, hh, dt, k, diving, sea, gpu = false) {
     // Sunlight playing on rock faces. Reuse the ray hits from the water pass.
     if (glintCount) {
       g.fillStyle = '#fffee1';
@@ -256,17 +256,17 @@ function createOcean(g, S) {
     }
     if (s.g !== lastMap) { lastMap = s.g; for (const b of bubbles) b.life = 0; }
     const p = s.p, speed = Math.hypot(p.vx, p.vy);
-    if (level > 1 && !sea && cam.y - hh < 24 && cam.y + hh > 0) {
+    if (!gpu && level > 1 && !sea && cam.y - hh < 24 && cam.y + hh > 0) {
       refract(cam.x - hw, -5, 2 * hw, 26, k, 3);
     }
     if (diving && speed > 38 && p.y > 24) {
       const x = p.x - p.vx * 21 / speed, y = p.y - p.vy * 21 / speed;
-      if (level > 1) refract(x - 28, y - 24, 56, 48, k, 1.8);
+      if (!gpu && level > 1) refract(x - 28, y - 24, 56, 48, k, 1.8);
       if (dt && random() < dt * Math.min(17, speed * 0.071)) emit(x, y, -p.vx * 0.15, -15 - p.vy * 0.1);
     }
     for (const v of s.vents) {
       if (v.cd > 0 || Math.abs(v.x - cam.x) > hw + 50 || Math.abs(v.y - cam.y) > hh + 110) continue;
-      if (level > 1) refract(v.x - 24, v.y - 90, 48, 90, k, 2.4);
+      if (!gpu && level > 1) refract(v.x - 24, v.y - 90, 48, 90, k, 2.4);
       halo(v.x, v.y - 8, 59, '#68f6ea', 0.26);
       if (dt && random() < dt * 5) emit(v.x, v.y, 0, -42);
     }
