@@ -824,9 +824,10 @@
     dot(lo, b.x, b.y, r); dot(mid, b.x, b.y, r * 0.62);
   }
   // The diving bell on its cable. open: how far the door has swung. rider: draws whoever is inside.
-  function bell(ctx, x, y, t, open = 1, rider = null, cable = 700) {
-    c = ctx; c.save(); c.translate(x, y); c.rotate(Math.sin(t * 0.9) * 0.02); c.scale(1.35, 1.35);
-    poly('#26343d', -1.5, -cable, 1.5, -cable, 1.5, -44, -1.5, -44); poly('#7d8a92', -7, -50, 7, -50, 7, -38, -7, -38);
+  function bell(ctx, x, y, t, open = 1, rider = null, top = y - 900) { // top: where its rope comes from, or as much of that as can be seen
+    c = ctx; const hang = x + Math.sin(t * 0.9) * 1.2; if (top < y - 60) poly('#26343d', hang - 2, top, hang + 2, top, hang + 2, y - 60, hang - 2, y - 60);
+    c.save(); c.translate(x, y); c.rotate(Math.sin(t * 0.9) * 0.02); c.scale(1.35, 1.35);
+    poly('#7d8a92', -7, -50, 7, -50, 7, -38, -7, -38);
     poly('#b98a1e', -14, -40, 14, -40, 30, -14, 36, 26, -36, 26, -30, -14); poly('#ffd65c', -14, -40, 0, -40, -6, 26, -36, 26, -30, -14); poly('#e0ae32', 0, -40, 14, -40, 20, -14, 12, 26, -6, 26);
     poly('#7a5a12', -40, 24, 40, 24, 36, 33, -36, 33); poly('#7a5a12', -18, -26, 18, -26, 18, 24, -18, 24);
     poly('#12303c', -15, -23, 15, -23, 15, 23, -15, 23); poly('#1f5160', -15, -23, 15, -23, 8, -12, -8, -12); dot('#ffe9a8', 0, -18, 3); // a lamp in the roof

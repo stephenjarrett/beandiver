@@ -716,9 +716,10 @@
     return all[0];
   }
   function empty(w) { Object.assign(w.boss, { st: 'dead', t: 99 }); w.hole = { x: 30 * T, y: (ARENA.y1 - 0.4) * T }; }
+  function clear(s) { for (let w = s; w.up; w = w.up) { bore(w.g, 0, BORE); bore(w.up.g, w.up.deep ? BORE : 11, H); } } // the rope needs open water all the way to the boat
   function callBell(s) { // swam down to an empty lair: the bell comes to find you there
     const up = s.up; up.called = true;
-    bore(up.g, up.deep ? BORE : 11, ARENA.y0); bore(s.g, 0, ARENA.y0 - STEP_DOWN);
+    bore(up.g, up.deep ? BORE : 11, ARENA.y0); bore(s.g, 0, ARENA.y0 - STEP_DOWN); clear(up);
     s.bell = { x: 30 * T, y: (ARENA.y0 + 2 - STEP_DOWN) * T }; s.out = false; s.events.push({ e: 'lair' });
   }
   // The floor gives way: the next layer has been under it all along.
@@ -2480,7 +2481,7 @@
     if (b.st === 'dead') {
       if (b.lava < DRY) b.lava += 90 * dt; b.col = null; // the lava drains away with it // the floor gives way, and a bell comes down for anyone who has had enough
       if (b.t < 6) b.y += 14 * dt;
-      if (b.t > 1.5 && !s.hole) { s.hole = { x: 30 * T, y: (ARENA.y1 - 0.4) * T }; s.bell = { x: 30 * T, y: (ARENA.y0 + 2) * T }; s.out = false; bore(s.g, s.deep ? BORE : 11, ARENA.y0); bore(s.g, ARENA.y1 - 1, H); openFloor(s); s.events.push({ e: 'hole', x: s.hole.x, y: s.hole.y }); }
+      if (b.t > 1.5 && !s.hole) { s.hole = { x: 30 * T, y: (ARENA.y1 - 0.4) * T }; s.bell = { x: 30 * T, y: (ARENA.y0 + 2) * T }; s.out = false; bore(s.g, s.deep ? BORE : 11, ARENA.y0); clear(s); bore(s.g, ARENA.y1 - 1, H); openFloor(s); s.events.push({ e: 'hole', x: s.hole.x, y: s.hole.y }); }
       return;
     }
     const inside = p.y > (ARENA.y0 + 1) * T;

@@ -474,12 +474,13 @@
     const gap = s.hole && !riding && s.p.y < s.hole.y + 40 ? s.hole : s.corpse && !riding && s.corpse.t < 90 && p.y < (S.LAIR + 1) * T ? { x: 30 * T, y: (S.LAIR - 0.4) * T } : null; // the way on
     if (gap) { lights.push([gap.x, gap.y, 190, 1], [gap.x, gap.y + 150, 150, 0.7]); if (Math.random() < dt * 5) bubble(gap.x, gap.y + 60, 1, 90); }
     if (s.corpse && s.corpse.t < 7 && !home) A.boss(g, s.corpse, t, true, see);
+    const rope = Math.max(Y0 - 30, s.lair && !riding ? 60 * T : 13 - sea); // the bell's rope goes all the way up to the boat
     if (riding) {
       const y = riding.at; g.save();
       if (riding.y < 200) { g.beginPath(); g.rect(X0 - 20, 13, X1 - X0 + 40, Y1 + 40); g.clip(); } // it comes out from under the boat
-      A.bell(g, 30 * T, y, t, riding.door, riding.in ? q => A.bean(q, 0, 4, 0, 0.9, 0.4, 0, t, 0, false, 0, save.gear.tank) : null, Math.min(700, Math.max(50, riding.y / 1.35 + 20))); g.restore();
+      A.bell(g, 30 * T, y, t, riding.door, riding.in ? q => A.bean(q, 0, 4, 0, 0.9, 0.4, 0, t, 0, false, 0, save.gear.tank) : null, rope); g.restore();
       lights.push([30 * T, y, 150, 1]);
-    } else if (s.bell && !home) { A.bell(g, s.bell.x, s.bell.y - 900 * Math.max(0, bellIn) ** 2, t); lights.push([s.bell.x, s.bell.y, 150, 1]); }
+    } else if (s.bell && !home) { A.bell(g, s.bell.x, s.bell.y - 900 * Math.max(0, bellIn) ** 2, t, 1, null, rope); lights.push([s.bell.x, s.bell.y, 150, 1]); }
     for (const v of s.vents) if (v.y > Y0 - 60 && v.y < Y1 + 60) {
       A.poly('#3b2a2a', v.x - 16, v.y + 18, v.x - 7, v.y + 2, v.x + 7, v.y + 2, v.x + 16, v.y + 18); A.poly(v.cd > 0 ? '#54606a' : '#9ff7ff', v.x - 7, v.y + 2, v.x + 7, v.y + 2, v.x, v.y + 8);
       if (v.cd <= 0) { lights.push([v.x, v.y - 10, 80, 0.8]); if (Math.random() < dt * 9) bubble(v.x, v.y, 1, 12); }
@@ -663,17 +664,18 @@
     const news = last && last.news || []; if (news.length) $('resp').textContent += ` New in the shop: ${news.map(k => wares(k).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
     $('cash').textContent = '$' + save.money.toLocaleString();
     const fresh = k => news.includes(k) ? '<i>New</i>' : '', shut = RACK.filter(k => !S.shown(save, k)).sort((a, b) => Object.keys(S.OPEN).indexOf(a) - Object.keys(S.OPEN).indexOf(b));
+    const rank = n => n ? `<small class="lv">Level ${n}</small>` : ''; // what you start with is level 1, and what you have not bought has none
     const card = k => {
       const G = S.GEAR[k], i = save.gear[k], p = S.price(save, k), max = p === undefined, arm = S.ARMS.includes(k);
       const next = max ? 'Fully upgraded' : 'Next: ' + EFFECT[k](S.level(k, i + 1), i + 1) + (k === 'knife' && CUTS[i + 1] ? `, cuts ${CUTS[i + 1]}` : '');
-      return `<button data-k="${k}" class="${!max && save.money >= p ? 'can' : ''}" ${max || save.money < p ? 'aria-disabled="true"' : ''}>${arm ? '<canvas width="168" height="104"></canvas><span>' : ''}<b><span>${k === 'knife' ? 'Knife & pick' : G.name}${fresh(k)}</span><em>${max ? 'Max' : '$' + p.toLocaleString()}</em></b><small>${EFFECT[k](S.level(k, i), i)}</small><small>${next}</small>${arm ? '</span>' : ''}</button>`;
+      return `<button data-k="${k}" class="${!max && save.money >= p ? 'can' : ''}" ${max || save.money < p ? 'aria-disabled="true"' : ''}>${arm ? '<canvas width="168" height="104"></canvas><span>' : ''}<b><span>${k === 'knife' ? 'Knife & pick' : G.name}${fresh(k)}</span><em>${max ? 'Max' : '$' + p.toLocaleString()}</em></b>${rank(arm && k !== 'knife' ? i : i + 1)}<small>${EFFECT[k](S.level(k, i), i)}</small><small>${next}</small>${arm ? '</span>' : ''}</button>`;
     };
     // A weapon and its paths are one thing: the paths hang from its card, and the one it is wearing is lit all the way down.
     const path = k => {
       const K = S.KIT[k], lv = S.kitLv(save, k), on = S.kitOn(save, k) > 0, base = S.GEAR[K.of].name.toLowerCase();
       if (!S.kitShown(save, k)) return `<li class="un" data-p="${k}"><div class="in"><canvas width="144" height="92"></canvas><span><b>???</b><small>${S.kitHint(k)} to find out</small></span></div></li>`;
       const can = lv ? !on : save.money >= K.cost, up = lv === 1, rich = save.money >= K.more.cost;
-      return `<li data-p="${k}" class="${on ? 'on' : ''}"><button class="in ${can ? 'can' : ''}" data-x="${k}" ${lv ? `aria-pressed="${on}"` : ''} ${can || on ? '' : 'aria-disabled="true"'}><canvas width="144" height="92"></canvas><span><b><span>${K.name}${fresh(k)}</span><em>${lv ? (on ? 'On' : 'Put on') : '$' + K.cost.toLocaleString()}</em></b><small>${K.about}</small>${lv > 1 ? `<small>${K.more.about}</small>` : ''}</span></button>` +
+      return `<li data-p="${k}" class="${on ? 'on' : ''}"><button class="in ${can ? 'can' : ''}" data-x="${k}" ${lv ? `aria-pressed="${on}"` : ''} ${can || on ? '' : 'aria-disabled="true"'}><canvas width="144" height="92"></canvas><span><b><span>${K.name}${fresh(k)}</span><em>${lv ? (on ? 'On' : 'Put on') : '$' + K.cost.toLocaleString()}</em></b>${rank(lv)}<small>${K.about}</small>${lv > 1 ? `<small>${K.more.about}</small>` : ''}</span></button>` +
         (up ? `<button class="hone ${rich ? 'can' : ''}" data-h="${k}" ${rich ? '' : 'aria-disabled="true"'}><b><span>Improve</span><em>$${K.more.cost.toLocaleString()}</em></b><small>${K.more.about}</small></button>` : '') + '</li>';
     };
     $('gear').innerHTML = RACK.filter(k => !S.ARMS.includes(k) && S.shown(save, k)).map(card).join('') + shut.slice(0, 2).map(k => `<div class="un"><b>???</b><small>${S.hint(k)} to find out</small></div>`).join(''); // only what is next, so there is always something to swim for
@@ -689,7 +691,7 @@
     $('pets').innerHTML = Object.keys(S.PETS).filter(k => !S.PETS[k].prize || S.shown(save, k) || S.progress(save, S.AWARDS.find(a => a.id === k))[0]).map(k => {
       const P = S.PETS[k], lv = S.petLv(save, k), on = lv && save.pet === k, can = !lv && !P.prize && save.money >= P.cost, up = lv && P.more[lv - 1];
       if (!S.shown(save, k)) return `<div class="pet un" data-of="${k}"><span class="own"><canvas width="128" height="104"></canvas><span><b>???</b><small>${S.hint(k)} to meet it</small></span></span></div>`;
-      return `<div class="pet" data-of="${k}"><button data-p="${k}" class="own ${can ? 'can' : on ? 'on' : ''}" ${lv ? `aria-pressed="${!!on}"` : can ? '' : 'aria-disabled="true"'}><canvas width="128" height="104"></canvas><span><b><span>${S.petName(k, lv)}${fresh(k)}</span><em>${lv ? (on ? 'Coming along' : 'Bring') : '$' + P.cost.toLocaleString()}</em></b>${[P, ...P.more.slice(0, Math.max(0, lv - 1))].map(q => `<small>${q.about}</small>`).join('')}</span></button>` +
+      return `<div class="pet" data-of="${k}"><button data-p="${k}" class="own ${can ? 'can' : on ? 'on' : ''}" ${lv ? `aria-pressed="${!!on}"` : can ? '' : 'aria-disabled="true"'}><canvas width="128" height="104"></canvas><span><b><span>${S.petName(k, lv)}${fresh(k)}</span><em>${lv ? (on ? 'Coming along' : 'Bring') : '$' + P.cost.toLocaleString()}</em></b>${P.more.length ? rank(lv) : ''}${[P, ...P.more.slice(0, Math.max(0, lv - 1))].map(q => `<small>${q.about}</small>`).join('')}</span></button>` +
         (up ? `<button data-up="${k}" class="up ${save.money >= up.cost ? 'can' : ''}" ${save.money >= up.cost ? '' : 'aria-disabled="true"'}><b>Train<em>$${up.cost.toLocaleString()}</em></b><small>${up.about}</small></button>` : '') + '</div>';
     }).join('');
     for (const b of $('pets').children) { const k = b.dataset.of, x = b.querySelector('canvas').getContext('2d'); x.setTransform(1.9, 0, 0, 1.9, 64, 54); A.pet(x, { kind: k, lv: S.petLv(save, k) || 1, x: 0, y: 0, vx: 0, vy: 0, dir: 1, st: 'heel', glow: 0 }, 0.6); }
