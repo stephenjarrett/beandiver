@@ -124,15 +124,8 @@
     .map(([base, name, value, hp, speed], i) => { const k = 'gold' + i; FISH[k] = { ...FISH[base], name, value, hp, speed, kg: 1, gold: i + 1, look: base, glow: 60 }; delete FISH[k].splits; delete FISH[k].pack; if (base === 'prism') FISH[k].dodge = true; return k; });
   // Little scavengers. Only ever seen round a big dead fish, and too busy eating to mind you until you strike.
   FISH.glutton = { name: 'Glutton', value: 40, kg: 1, hp: 26, r: 10, speed: 150, flee: 125 };
-  // What each boss and guardian cannot stand. Anything can beat them; this beats them better.
-  const WEAK = { pincher: 'knife', zap: 'harpoon', tom: 'trident', bertha: 'trident', kettle: 'harpoon', widow: 'net', mirror: 'knife', thorn: 'harpoon', gulper: 'trident', worm: 'harpoon', squid: 'knife', whale: 'net', eel: 'trident', swarm: 'net' };
-  const EXTRA = { knife: 1.4, trident: 1.6, harpoon: 3.5, net: 1 };
-  const weakness = b => b.trait === 'kraken' ? KR.weak[b.phase] : WEAK[b.kind || b.trait || 'gulper'];
-  function sore(s, b, x, y) { // is this the weapon it hates? Says so now and then
-    if (s.using !== weakness(b)) return 1;
-    if (s.t > (s.sore ?? -9)) { s.sore = s.t + 2.6; s.events.push({ e: 'weak', x, y }); }
-    return EXTRA[s.using];
-  }
+  // No boss takes extra damage from any one weapon. What suits a weapon is how the fight goes: a net sweeps up a crowd
+  // and is hard to miss a blowhole with, a spear goes down an open throat from far off, a trident pins what has crashed.
   const MINIS = ['pincher', 'zap', 'tom'], BORDERS = [40, 85, 135], WARDENS = ['bertha', 'kettle', 'widow', 'mirror', 'thorn'];
   const warden = deep => WARDENS[(deep - 1) % WARDENS.length];
   const isMini = k => FISH[k].mini !== undefined;
@@ -405,7 +398,7 @@
     for (const n of Object.keys(save.slain || {}).map(Number).filter(n => n > 0 && save.slain[n]).sort((a, b) => a - b)) out.push({ id: REMATCH - n, name: layer(n).boss });
     WARDENS.forEach((k, i) => { if (save.felled[k]) out.push({ id: GUARD - 3 - i, name: FISH[k].name }); });
     if (save.kraken) out.push({ id: KRAKEN, name: 'The Kraken' });
-    return out.map(q => q.id === KRAKEN ? { ...q, weak: null, row: dropRow(q.id), safe: true } : ({ ...q, weak: guardOf(q.id) >= 0 ? WEAK[[...MINIS, ...WARDENS][guardOf(q.id)]] : WEAK[deepOf(q.id) ? layer(deepOf(q.id)).trait : 'gulper'], row: dropRow(q.id), safe: dropRow(q.id) < stat(save, 'suit') })).sort((a, b) => a.row - b.row);
+    return out.map(q => q.id === KRAKEN ? { ...q, row: dropRow(q.id), safe: true } : ({ ...q, row: dropRow(q.id), safe: dropRow(q.id) < stat(save, 'suit') })).sort((a, b) => a.row - b.row);
   }
   const dropRow = d => d === KRAKEN ? KR.base + 180 : again(d) ? 170 + 110 * deepOf(d) : guardOf(d) > 2 ? 119 + 110 * deepOf(d) : d <= GUARD ? BORDERS[guardOf(d)] - 16 : d > 3 ? 101 + 110 * (d - 3) : d ? BORDERS[d - 1] + 6 : 0;
   function stops(save) {
@@ -916,7 +909,7 @@
     if (sparking(s, f)) { f.flash = 0.12; hurt(s, F.live, f.x, f.y, F.name); s.events.push({ e: 'zapped', x: f.x, y: f.y }); return null; } // straight up the blade, or the line
     if (F.hot && !spear && !trident) { hurt(s, F.hot, f.x, f.y, F.name); s.events.push({ e: 'scald', x: f.x, y: f.y }); }
     if (F.barb && !spear && (p.x - f.x) * f.dir < -6) { hurt(s, F.barb, f.x, f.y, F.name); s.events.push({ e: 'barb', x: f.x, y: f.y }); }
-    if (f.st === 'daze' || f.tied > 0 && s.kit.snare > 1) power *= 2; if (F.mini !== undefined) power = Math.round(power * sore(s, f, f.x, f.y));
+    if (f.st === 'daze' || f.tied > 0 && s.kit.snare > 1) power *= 2;
     if (s.t - (f.born ?? -9) < 0.25) return null; // only just split off
     const front = f.st === 'curl' || F.armour && f.st !== 'rest' && (p.x - f.x) * f.dir > 0;
     const tough = F.mini !== undefined && f.st !== 'rest';
@@ -925,9 +918,9 @@
     if (F.drawn) for (const q of s.fish) if (q.kind === f.kind && Math.hypot(q.x - f.x, q.y - f.y) < 190) q.shy = 2.5;
     if (spear && F.hunt && f.st === 'idle') { f.st = 'chase'; f.t = 6; }
     f.hp -= amount; f.flash = 0.12;
-    if (F.mini !== undefined && s.using === WEAK[f.kind]) { // two of them have a special weakness
-      if (f.kind === 'bertha' && f.st === 'rest' && f.pinned !== f.n) { f.pinned = f.n; f.t += 1; }
-      if (f.kind === 'kettle' && f.st === 'boil') { f.st = 'rest'; f.t = 2.6; s.events.push({ e: 'plug', x: f.x, y: f.y }); }
+    if (F.mini !== undefined) { // a trident holds Bertha down, and a spear plugs the Kettle
+      if (f.kind === 'bertha' && s.using === 'trident' && f.st === 'rest' && f.pinned !== f.n) { f.pinned = f.n; f.t += 1; }
+      if (f.kind === 'kettle' && s.using === 'harpoon' && f.st === 'boil') { f.st = 'rest'; f.t = 2.6; s.events.push({ e: 'plug', x: f.x, y: f.y }); }
     }
     if (f.sc) alarm(s, f.sc, s.p.x, s.p.y);
     if (tough && f.kind === 'widow' && f.wisps && f.wisps.length) { f.wisps = []; f.st = 'rest'; f.t = 2.4; f.vx = f.vy = 0; s.events.push({ e: 'caught', x: f.x, y: f.y }); }
@@ -980,9 +973,9 @@
       for (let i = 0; i <= 8; i++) {
         const x = x0 + (x1 - x0) * i / 8, y = y0 + (y1 - y0) * i / 8, at = locate(x, y), back = wrap(b.w * (b.u - at.u) + 40); // 0 at its lips
         if (Math.abs(at.off) > RING.wide + 6 || back > b.len + 40) continue;
-        const front = back < 130, open = front && b.gape > 0.35; if (open) sore(s, b, x, y);
-        // Down the throat is the soft spot, and only a harpoon gets all the way in.
-        wound(s, b, Math.round(power * (open ? (spear ? WORM.spear : WORM.blade) : front ? 0.3 : 0.1)), x, y, open);
+        const front = back < 130, open = front && b.gape > 0.35;
+        // Down the throat is the soft spot, and a harpoon reaches it without you having to be there.
+        wound(s, b, Math.round(power * (open ? WORM.open : front ? 0.3 : 0.1)), x, y, open);
         return true;
       }
       return false;
@@ -1002,7 +995,6 @@
     }
     if (!on) return false;
     if (s.using === 'trident' && open && !b.pin) { b.pin = true; b.rest = (b.rest || (b.hp < b.maxHp * 0.5 ? 2.1 : 2.6)) + 0.7; }
-    power *= sore(s, b, tx, ty);
     wound(s, b, Math.round(power * (open ? (onEye ? 1 : 0.4) : 0.12)), tx, ty, open && onEye, !open);
     return true;
   }
@@ -1105,7 +1097,7 @@
       }
       for (const f of s.fish) if (f.wisps) { // pretend widows cannot burst in a net
         const n = f.wisps.length; f.wisps = f.wisps.filter(q => q.real || q.st === 'dash' || Math.hypot(q.x - h.x, q.y - h.y) > R + 22);
-        if (f.wisps.length < n) { sore(s, f, h.x, h.y); f.turn = Math.max(0, f.turn - n + f.wisps.length); s.events.push({ e: 'snag', x: h.x, y: h.y, n: n - f.wisps.length }); }
+        if (f.wisps.length < n) { f.turn = Math.max(0, f.turn - n + f.wisps.length); s.events.push({ e: 'snag', x: h.x, y: h.y, n: n - f.wisps.length }); }
       }
       s.fish = s.fish.filter(f => f.hp > 0);
       if ((s.boss.trait === 'swarm' ? netSwarm(s, h, R) : strikeBoss(s, h.x, h.y, h.x + h.dx, h.y + h.dy, G.nick[h.net], true)) || popMine(s, h.x, h.y, R * 0.6) || solidAt(s, h.x, h.y) || h.gone >= G.range[h.net] || h.y < 8) h.back = true;
@@ -1353,7 +1345,7 @@
     for (const f of s.fish) for (const q of bits(f)) for (let i = 0; i <= 6; i++) {
       if (Math.hypot(x0 + (x1 - x0) * i / 6 - q.x, y0 + (y1 - y0) * i / 6 - q.y) > (f.wisps ? 30 : 27)) continue;
       if (f.wisps) { f.wisps = f.wisps.filter(o => o !== q); if (f.turn > 0) f.turn--; for (let k = 0; k < 7; k++) bolt(s, q.x, q.y, k * 0.8976, 165, 18, FISH.widow.name); s.events.push({ e: 'fake', x: q.x, y: q.y }); return true; }
-      power = Math.round(power * sore(s, f, q.x, q.y)); q.hp -= power; q.flash = 0.1; s.events.push({ e: 'hit', x: q.x, y: q.y, amount: power });
+      power = Math.round(power); q.hp -= power; q.flash = 0.1; s.events.push({ e: 'hit', x: q.x, y: q.y, amount: power });
       if (q.hp <= 0) {
         q.st = 'cut'; const left = bits(f).length; f.hp = Math.max(1, f.hp - Math.round(f.max * 0.04)); s.events.push({ e: 'cut', x: q.x, y: q.y, left });
         if (!left) { f.st = 'rest'; f.t = 4.2; s.events.push({ e: 'bloom', x: f.x, y: f.y }); }
@@ -1562,7 +1554,7 @@
 
   // The Ringworm fills its passage wall to wall, so there is only forward. It is always a little slower
   // than you are right now, whatever you wear or carry: what gets you caught is spikes, corners and nerves.
-  const WORM = { hp: 1.4, spear: 4.5, blade: 1.3, len: 1350, bite: 40, near: 62 };
+  const WORM = { hp: 0.95, open: 2.2, len: 1350, bite: 40, near: 62 };
   function stepWorm(s, b, dt) {
     const p = s.p, L = RING.long, at = locate(p.x, p.y), inside = Math.abs(at.off) < RING.wide + 4;
     const go = st => { b.st = st; b.t = 0; }, rage = b.hp < b.maxHp * 0.5;
@@ -1694,7 +1686,7 @@
       const x = x0 + (x1 - x0) * j / 8, y = y0 + (y1 - y0) * j / 8;
       if (hide(b, x, y).gap < 5) {
         if (!stone) { s.events.push({ e: 'sizzle', x, y }); return true; }
-        if (!spear) { s.p.tool = 'knife'; if (s.using !== 'pet') { s.using = 'knife'; sore(s, b, x, y); } }
+        if (!spear) { s.p.tool = 'knife'; if (s.using !== 'pet') { s.using = 'knife'; } }
         const cut = Math.max(1, Math.round(spear ? power * 0.3 : s.knife)), left = Math.max(shell(b), b.hp - cut);
         s.events.push({ e: 'dig', x, y, amount: cut, spear });
         if (left <= 0) { wound(s, b, b.hp, x, y, true); return true; }
@@ -1879,7 +1871,7 @@
         if (hit) { hit.q.out = true; b.flash = 0.12; s.events.push({ e: 'knot', x: hit.x, y: hit.y, left: k.length - 1 }); return true; }
         if (d > 42) continue;
         if (k.length && !b.sated) { s.events.push({ e: 'veiled', x, y }); return true; }
-        const floor = shell(b), cut = Math.round(power * (spear ? 1 : 1.4));
+        const floor = shell(b), cut = Math.round(power * 1.4);
         if (b.sated) { s.events.push({ e: 'hit', x, y, amount: 0, hide: true, soft: true }); return true; }
         if (b.hp - cut <= 0) { wound(s, b, b.hp, x, y, true); return true; }
         s.events.push({ e: 'crit', x, y, amount: Math.min(cut, b.hp - floor) }); b.flash = 0.12; b.hp = Math.max(floor, b.hp - cut);
@@ -1887,13 +1879,30 @@
         return true;
       }
       if (d < (s.using === 'net' ? 74 : 36) && b.raw > 0) {
-        b.cracks += s.using === 'net' ? 9 : spear ? 2 : 1; sore(s, b, x, y); b.flash = 0.15; s.events.push({ e: 'crack', x, y, left: Math.max(0, WHALE.cracks - b.cracks) }); // a net plugs it up in one go
+        b.cracks++; b.flash = 0.15; s.events.push({ e: 'crack', x, y, left: Math.max(0, WHALE.cracks - b.cracks) }); // a net is wide, so it is the easiest to land from afar
         if (b.cracks >= WHALE.cracks) { b.st = 'gape'; b.t = 0; b.cracks = 0; b.raw = 0; b.waves = []; s.bolts = []; s.air = Math.min(s.maxAir, s.air + 45); s.events.push({ e: 'gag', x: b.x, y: b.y }); }
         return true;
       }
       const q = within(b, x, y); if (Math.abs(q.y) < girth(q.x)) { s.events.push({ e: 'blubber', x, y }); return true; }
     }
     return false;
+  }
+  // His song. The openings make a pattern you can read from across the room, and every one is within a swim of the
+  // one before, whatever fins you have on. In later rounds the openings drift, and then the last walls echo back.
+  const SONG = { leap: [0.72, 0.8, 0.86], walls: [6, 8, 10], every: [1.15, 1.05, 0.95], gap: [74, 70, 66], sway: [0, 26, 34], echo: [0, 0, 3], hold: 0.45, speed: 285 };
+  function compose(s, b) {
+    const r = b.phase, n = SONG.walls[r], lo = ARENA.y0 * T + 95 + SONG.sway[r], hi = ARENA.y1 * T - 95 - SONG.sway[r], clamp = y => Math.max(lo, Math.min(hi, y));
+    const step = Math.min(hi - lo, Math.max(110, Math.min(250, swim(s))) * SONG.every[r] * SONG.leap[r]), tunes = ['stairs', 'zigzag', 'snake', 'leaps'].filter(k => k !== b.tune), y0 = clamp(s.p.y), mid = (lo + hi) / 2, out = [];
+    b.tune = tunes[Math.floor(s.R() * tunes.length)]; let y = y0, d = y0 < mid ? 1 : -1; const tall = Math.min((hi - lo) / 2, step * 1.3), turn = step / tall, from = Math.asin(Math.max(-1, Math.min(1, (y0 - mid) / tall)));
+    for (let i = 0; i < n; i++) {
+      out.push(clamp(y));
+      if (b.tune === 'stairs') { if (y + d * step * 0.7 > hi || y + d * step * 0.7 < lo) d = -d; y += d * step * 0.7; } // down the steps and up again
+      else if (b.tune === 'zigzag') { y += d * step * (d === (y0 < mid ? 1 : -1) ? 1 : 0.72); d = -d; } // to and fro, creeping across the room
+      else if (b.tune === 'snake') y = mid + tall * Math.sin(from + (i + 1) * turn * 0.9);
+      else { if (i % 3 !== 1) { d = y + step > hi ? -1 : y - step < lo ? 1 : s.R() < 0.5 ? 1 : -1; y += d * step; } } // two the same, then a leap
+      y = clamp(y);
+    }
+    return out;
   }
   function stepWhale(s, b, dt) {
     const p = s.p, inside = p.y > (ARENA.y0 + 1) * T, top = ARENA.y0 * T, deck = ARENA.y1 * T, X0 = ARENA.x0 * T, X1 = ARENA.x1 * T;
@@ -1911,11 +1920,11 @@
       ease(Math.max(-70, Math.min(130, gx * w)) * w, level(berthed) + 12 * Math.sin(b.clock * 1.3), 2);
       const over = at.x > 40 && at.x < 330 && at.y < -90; b.over = over ? (b.over || 0) + dt : 0;
       if (b.hid > 0.7) { go('draw'); s.events.push({ e: 'inhale', x: b.x, y: b.y }); }
-      else if (at.x < -40) { go(b.last !== 'tail' && at.x > -520 ? 'tail' : 'leave'); b.last = b.st; s.events.push({ e: 'growl', x: b.x, y: b.y }); }
+      else if (at.x < -40) { go(b.last !== 'tail' && at.x > -520 ? 'tail' : 'leave'); b.last = b.st; b.sing = false; s.events.push({ e: 'growl', x: b.x, y: b.y }); }
       else if (b.over > 0.35 || b.t > b.wait) {
-        const odds = { spout: 1.5 + b.since * 1.5, leave: 3, waves: 3, gulp: rage ? 3 : 1.5 }; delete odds[b.last];
+        const odds = { spout: 1.5 + b.since * 1.5, leave: 3.5, waves: 1.5, gulp: rage ? 3 : 1.5 }; delete odds[b.last];
         let pick = 'spout'; if (b.over <= 0.35 && b.since < 2) { let roll = s.R() * Object.values(odds).reduce((n, q) => n + q, 0); for (const k in odds) { pick = k; if ((roll -= odds[k]) <= 0) break; } }
-        b.since = pick === 'spout' ? 0 : b.since + 1; b.last = pick; b.wait = 0.6 + s.R() * 0.5 - rage * 0.15; b.rams = rage ? 2 : 1; b.gy = p.y;
+        b.since = pick === 'spout' ? 0 : b.since + 1; b.last = pick; b.wait = 0.6 + s.R() * 0.5 - rage * 0.15; b.sing = true; b.gy = p.y;
         go(pick); s.events.push({ e: pick === 'gulp' ? 'inhale' : 'growl', x: b.x, y: b.y });
       }
     } else if (b.st === 'spout') { // trembles, blows, and is left with his blowhole wide open
@@ -1927,18 +1936,24 @@
       ease(0, level(194 * T) * 0.5, 2); jaw = 0.3;
       if (b.n < 3 + rage && b.t > 0.7 + b.n * (1.05 - rage * 0.08)) {
         b.n++; b.gy = Math.max(top + 95, Math.min(deck - 95, b.gy + (s.R() - 0.5) * 380));
-        b.waves.push({ x: b.x + w * 300, dir: w, y: b.gy, t: 0 }); s.events.push({ e: 'wave', x: b.x + w * 300, y: b.y });
+        b.waves.push({ x: b.x + w * 300, dir: w, y: b.gy, at: b.gy, gap: WHALE.gap, t: 0 }); s.events.push({ e: 'wave', x: b.x + w * 300, y: b.gy });
       }
       if (b.t > 0.7 + (3 + rage) * 1.05 + 0.6) go('drift');
     } else if (b.st === 'tail') { ease(0, 0, 4); if (b.t > 0.6 && !b.n) { b.n = 1; s.events.push({ e: 'swish', x: b.x - w * 420, y: b.y }); if (at.x < -240 && at.x > -560 && Math.abs(at.y) < 150) { hurt(s, 20, b.x, b.y, b.name); p.vx = -w * 620; p.vy = Math.sign(at.y || 1) * 260; } } if (b.t > 1.1) go('leave'); }
     else if (b.st === 'leave') { // out through the wall
-      ease(w * 520, 0, 2.2); if (w > 0 ? b.x > X1 + far : b.x < X0 - far) { go('lurk'); b.dir = -w; b.y = Math.max(y0, Math.min(y1, p.y)); b.vx = b.vy = 0; }
-    } else if (b.st === 'lurk') { // and you see his nose come back through it, level with you
-      const x = w > 0 ? X0 - 350 : X1 + 350; ease((x - b.x) * 3, b.t < 0.95 ? level(p.y) * 1.6 : 0, 6);
-      if (!b.n && b.t > 0.5) { b.n = 1; s.events.push({ e: 'song', x: b.x, y: b.y }); }
-      if (b.t > 1.35) { if (b.rams-- > 0) { go('ram'); s.events.push({ e: 'jet', x: w > 0 ? X0 : X1, y: b.y }); } else go('enter'); }
-    } else if (b.st === 'ram') { ease(w * 600, 0, 4); jaw = 0.12; if (w > 0 ? b.x > X1 + far : b.x < X0 - far) { go('lurk'); b.dir = -w; b.vx = b.vy = 0; b.y = Math.max(y0, Math.min(y1, p.y)); } }
-    else if (b.st === 'enter') { ease(w * 230, level(berthed), 2); if (w > 0 ? b.x > X0 + 90 : b.x < X1 - 90) go('drift'); }
+      ease(w * 520, 0, 2.2); if (w > 0 ? b.x > X1 + far : b.x < X0 - far) { go(b.sing ? 'sing' : 'enter'); b.dir = -w; b.y = 194 * T; b.vx = b.vy = 0; }
+    } else if (b.st === 'sing') { // his face comes back through the stone, and the walls of sound come out of it one after another
+      const x = w > 0 ? X0 - 230 : X1 + 230; ease((x - b.x) * 3, 0, 6); if (!b.n && !b.told) { b.told = true; s.events.push({ e: 'choir', x: b.x, y: b.y }); }
+      if (b.t < dt * 1.5) { b.song = compose(s, b); s.events.push({ e: 'song', x: b.x, y: b.y }); }
+      const n = b.song.length; jaw = b.n < n ? 0.3 + 0.25 * Math.max(0, Math.sin(b.clock * 6)) : 0.1;
+      if (b.n < n && b.t > 1 + b.n * SONG.every[rage]) {
+        const q = { x: w > 0 ? X0 - 10 : X1 + 10, dir: w, at: b.song[b.n], y: b.song[b.n], gap: SONG.gap[rage], sway: SONG.sway[rage], hold: SONG.hold, echo: b.n >= n - SONG.echo[rage], t: 0 };
+        if (q.sway) q.y = q.at + q.sway * Math.sin(q.at); b.waves.push(q); b.n++; s.events.push({ e: 'wave', x: q.x, y: q.y, note: 1 - (q.at / T - ARENA.y0) / (ARENA.y1 - ARENA.y0) });
+      }
+      if (b.hid > 1.2) { b.waves = []; go('enter'); b.wait = 0; } // no sitting it out in the way in
+      else if (b.n >= n && b.waves.length < 2 && !b.waves.some(q => q.echo || q.back)) go('enter');
+    }
+    else if (b.st === 'enter') { ease(w * ((w > 0 ? X0 - b.x : b.x - X1) > 380 ? 520 : 230), level(berthed), 2); if (w > 0 ? b.x > X0 + 90 : b.x < X1 - 90) go('drift'); }
     else if (b.st === 'gulp') { // drinks the whole room. Go down his throat and you are in there early, and the acid is already up
       jaw = 1; ease(0, level(p.y - 20) * 0.3, 2);
       const m = beyond(b, 300, 22), mx = m.x - p.x, my = m.y - p.y, d = Math.hypot(mx, my) || 1;
@@ -1961,7 +1976,7 @@
       if (left <= 0) { // he cannot keep you down
         const m = beyond(b, 375, 22); p.x = Math.max(X0 + 14, Math.min(X1 - 14, m.x)); p.y = m.y; p.vx = w * 560; p.vy = -60; b.in = false; hurt(s, 12, b.x, b.y, 'stomach acid'); s.events.push({ e: 'belch', x: m.x, y: m.y }); out();
       }
-    } else if (b.st === 'roar') { ease(0, level(b.y - 60), 2); jaw = 0.5; if (b.t > 1.2) { go('leave'); b.rams = 1 + rage; b.last = 'leave'; b.since = 1; } }
+    } else if (b.st === 'roar') { ease(0, level(b.y - 60), 2); jaw = 0.5; if (b.t > 1.2) { go('leave'); b.sing = true; b.last = 'leave'; b.since = 1; } }
 
     function swallow(early) { go('belly'); b.in = true; b.visits++; b.sated = false; b.acid = early ? 0.25 : 0; s.bolts = []; b.waves = []; if (early) { const q = beyond(b, 150, 22); p.x = q.x; p.y = q.y; p.vx = -w * 200; p.vy = 0; }
       if (b.visits < 4) for (const [k, x] of [[2, -60], [3, 20], [2, 60]]) { const o = ORES[k], q = beyond(b, x, cavity(x)[1] - 14); s.drops.push({ x: q.x, y: q.y, item: { name: o.name, value: Math.round(o.value * s.mul.value), kg: o.kg, ore: k }, t: 0, eaten: true }); } // other divers' treasure
@@ -1982,14 +1997,16 @@
     } else { // blubber: it shoves you aside, and hits like a train when he means it
       const q = within(b, p.x, p.y), g = girth(q.x) + YOU, mouth = b.jaw > 0.5 && q.x > 170 && q.y > -30 && q.y < 80;
       if (!mouth && Math.abs(q.y) < g && g > YOU + 2) {
-        if (b.st === 'ram' || b.st === 'leave' && Math.abs(b.vx) > 300) { hurt(s, b.st === 'ram' ? 38 : 20, b.x, b.y, b.name); }
+        if (b.st === 'leave' && Math.abs(b.vx) > 300) hurt(s, 20, b.x, b.y, b.name);
         const side = q.y < 0 ? -1 : 1, nose = q.x > 250 ? 330 + YOU - q.x : 1e9, up = g - Math.abs(q.y), nx = p.x + (nose < up ? w * nose : 0), ny = p.y + (nose < up ? 0 : side * up), k = Math.min(1, 14 * dt), X = p.x + (nx - p.x) * k, Y = p.y + (ny - p.y) * k;
         if (!blocked(s, X, Y, 10)) { p.x = X; p.y = Y; }
       }
     }
     b.waves = b.waves.filter(q => {
-      q.t += dt; const was = q.x; q.x += q.dir * 285 * dt;
-      if ((was - p.x) * (q.x - p.x) <= 0 && Math.abs(p.y - q.y) > WHALE.gap - 6 && inside) { hurt(s, 17, q.x - q.dir * 30, p.y, b.name); s.events.push({ e: 'shove', x: p.x, y: p.y }); }
+      q.t += dt; const was = q.x; if (!q.hold || q.t > q.hold) q.x += q.dir * SONG.speed * dt;
+      if (q.sway) q.y = q.at + q.sway * Math.sin(q.t * 1.5 + q.at);
+      if (q.echo && (q.dir > 0 ? q.x > X1 - 12 : q.x < X0 + 12)) { q.x = q.dir > 0 ? X1 - 12 : X0 + 12; q.dir = -q.dir; q.echo = false; q.back = true; q.hold = q.t + 0.3; s.events.push({ e: 'echo', x: q.x, y: q.y }); }
+      if ((was - p.x) * (q.x - p.x) <= 0 && was !== q.x && Math.abs(p.y - q.y) > q.gap - 6 && inside) { hurt(s, 17, q.x - q.dir * 30, p.y, b.name); s.events.push({ e: 'shove', x: p.x, y: p.y }); }
       return q.x > X0 - 30 && q.x < X1 + 30;
     });
   }
@@ -2000,7 +2017,7 @@
   // limp, which is the only time it can really be hurt. The second round it hunts you instead, live from nose to
   // tail and charging up, and only the tip of its tail is soft. Or it dives into the walls and stitches the room, until it gets its head stuck. It never does the
   // same one twice running. Its hide evens blades out, and a limp eel always stays limp.
-  const EEL = { hp: 1, tough: 460, thick: 55, pass: 960, tail: 54, cuts: 3, charge: 20, blast: 60, dull: 15, open: 205, bend: 4.5, n: 58, gap: 27, wide: 235, tight: 52, wrap: 48, organs: [[7, 18, 29, 40], [5, 14, 23, 32, 41], [4, 12, 20, 28, 36, 44]], time: [9.5, 9.5, 9.5], stun: 5.2, wake: 1.5, crush: 60, front: 13, rounds: 3, box: 270 };
+  const EEL = { hp: 0.86, tough: 460, thick: 55, pass: 960, tail: 54, cuts: 3, charge: 20, blast: 60, dull: 15, open: 205, bend: 4.5, n: 58, gap: 27, wide: 235, tight: 52, wrap: 48, organs: [[7, 18, 29, 40], [5, 14, 23, 32, 41], [4, 12, 20, 28, 36, 44]], time: [9.5, 9.5, 9.5], stun: 5.2, wake: 1.5, crush: 60, front: 13, rounds: 3, box: 270 };
   const angle = a => ((a + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI;
   const eelR = i => 25 * (1 - 0.8 * (i / (EEL.n - 1)) ** 2.4); // half as thick as it is drawn, head to tail
   // Where every part of it belongs when coiled: a spiral, head innermost, so it winds round itself as it tightens.
@@ -2033,7 +2050,7 @@
       const q = b.body[hot], cut = Math.round(power * 0.4); b.out.push(hot); b.hp = Math.max(1, b.hp - cut); b.flash = 0.12; b.R = Math.min(EEL.wide, b.R + 7); if (b.phase === 2) b.rev = -b.rev;
       s.events.push({ e: 'organ', x: q.x, y: q.y, amount: cut, left: lit.length - 1 });
       let left = lit.length - 1;
-      if (left && sore(s, b, q.x, q.y) > 1) { // a trident earths it: the nearest one goes out as well
+      if (left && s.using === 'trident') { // a trident earths it: the nearest one goes out as well
         const o = lit.filter(i => i !== hot).sort((i, j) => Math.abs(i - hot) - Math.abs(j - hot))[0], w = b.body[o]; b.out.push(o); left--; s.events.push({ e: 'leap', x: q.x, y: q.y, tx: w.x, ty: w.y }, { e: 'organ', x: w.x, y: w.y, amount: 0, left });
       }
       if (!left) { b.st = 'stun'; b.t = 0; b.loop = true; { const f = b.turn - b.w * EEL.bend, to = b.cx < 30 * T ? 0 : Math.PI; b.swing = angle(to - f); } b.arcs = []; b.live = 0; s.air = Math.min(s.maxAir, s.air + 30); s.events.push({ e: 'limp', x: b.cx, y: b.cy }); }
@@ -2046,7 +2063,7 @@
       return true;
     }
     if (!soft) { s.events.push({ e: 'rubber', x: bump[0], y: bump[1], coil: b.st === 'coil' }); return true; }
-    const [x, y] = bump, tender = organs(b).some(q => at.some(([m, n]) => Math.hypot(q.x - m, q.y - n) < 40)), cut = Math.max(1, Math.round(power * (tender ? 1 : 0.4) * (s.using === 'trident' ? 1.3 : 1)));
+    const [x, y] = bump, tender = organs(b).some(q => at.some(([m, n]) => Math.hypot(q.x - m, q.y - n) < 40)), cut = Math.max(1, Math.round(power * (tender ? 1 : 0.4)));
     if (b.hp - cut <= 0) { wound(s, b, cut, x, y, true); b.arcs = []; return true; }
     b.hp -= cut; b.flash = 0.1; s.events.push({ e: tender ? 'crit' : 'hit', x, y, amount: cut });
     return true;
@@ -2231,7 +2248,7 @@
   function netSwarm(s, h, R) {
     const b = s.boss; if (/sleep|dead/.test(b.st)) return false;
     if (h.most === undefined) { h.shy = b.wary > 0 && b.st !== 'rout'; h.most = h.shy ? Math.ceil(SWARM.catch[h.net] / 4) : Math.ceil(SWARM.catch[h.net] * (b.st === 'stun' ? 1.4 : 1)); h.fry = []; }
-    sore(s, b, h.x, h.y); const got = b.fish.filter(m => (m !== b.mind || b.st === 'rout') && Math.hypot(m.x - h.x, m.y - h.y) < R).slice(0, h.most - h.fry.length); if (!got.length) return h.fry.length >= h.most;
+    const got = b.fish.filter(m => (m !== b.mind || b.st === 'rout') && Math.hypot(m.x - h.x, m.y - h.y) < R).slice(0, h.most - h.fry.length); if (!got.length) return h.fry.length >= h.most;
     for (const m of got) { b.hp -= m.hp; h.fry.push({ x: m.x, y: m.y, seed: m.seed }); }
     const full = h.fry.length >= h.most; if (h.fry.length === got.length) { if (h.shy) s.events.push({ e: 'wise', x: h.x, y: h.y }); b.wary = SWARM.wary; if (b.st === 'curtain') b.tears.push({ y: h.y, half: R * 0.9 }); }
     s.events.push({ e: 'snag', x: h.x, y: h.y, n: h.fry.length }); gnash(s, b, got, h.x, h.y); return full;
@@ -2318,7 +2335,7 @@
   // Under everything. He does not chase you: the whole chamber is his, and his arms come out of the walls.
   // Round one, arms: cut enough of them and he opens his eye. Round two, the dark: he puts your light out, and of
   // the eyes that open only the real one is looking at you. Round three, the maw: swim against it until he chokes.
-  const KR = { x0: 6, x1: 54, y0: 172, y1: 205, base: 2200, hp: 15000, eye: -74, rx: 138, ry: 132, sweep: 620, weak: ['knife', 'harpoon', 'trident'], cuts: [3, 4, 5], stun: [4.6, 4.6, 4.8] };
+  const KR = { x0: 6, x1: 54, y0: 172, y1: 205, base: 2200, hp: 11200, eye: -74, rx: 138, ry: 132, sweep: 620, cuts: [3, 4, 5], stun: [4.6, 4.6, 4.8] };
   const KX0 = KR.x0 * T, KX1 = KR.x1 * T, KY0 = KR.y0 * T, KY1 = KR.y1 * T, KHOME = KY1 - 92;
   function lair(save, seed) { // one great black chamber, and nothing else
     const s = startDive(save, seed, 0), g = s.g; g.fill(BEDROCK);
@@ -2350,12 +2367,12 @@
     q.st = 'gone'; q.t = 0; b.cut++; s.air = Math.min(s.maxAir, s.air + 8); s.events.push({ e: 'sever', x, y, left: Math.max(0, KR.cuts[b.phase] - b.cut) }); gouge(s, b, b.maxHp * 0.015, x, y, false);
   }
   function strikeKraken(s, x0, y0, x1, y1, power, spear) {
-    const b = s.boss, c = spear ? 260 : 70; if (s.using === 'knife' && s.kit.fang) power *= 0.5; if (spear) power *= 1.35; if (b.st === 'wake') return false; const cut = (q, x, y) => { const n = Math.round(meat(power * sore(s, b, x, y), c)); q.hp -= n; q.flash = 0.12; s.bit = true; if (q.hp <= 0) sever(s, b, q, x, y); else s.events.push({ e: 'hit', x, y, amount: n }); return true; };
+    const b = s.boss, c = spear ? 260 : 70; if (s.using === 'knife' && s.kit.fang) power *= 0.5; if (b.st === 'wake') return false; const cut = (q, x, y) => { const n = Math.round(meat(power, c)); q.hp -= n; q.flash = 0.12; s.bit = true; if (q.hp <= 0) sever(s, b, q, x, y); else s.events.push({ e: 'hit', x, y, amount: n }); return true; };
     for (const h of b.hands) if (h.st === 'hold' || h.st !== 'gone' && gapTo(h, x0, y0, x1, y1) < 32) return cut(h, h.x, h.y);
     const e = bossEye(b);
-    if (b.st === 'stun' && gapTo(e, x0, y0, x1, y1) < (spear ? 56 : 66)) { gouge(s, b, meat(power * sore(s, b, e.x, e.y), c), e.x, e.y, true); return true; }
+    if (b.st === 'stun' && gapTo(e, x0, y0, x1, y1) < (spear ? 56 : 66)) { gouge(s, b, meat(power, c), e.x, e.y, true); return true; }
     for (const q of b.eyes) if (q.open > 0.6 && !q.shut && gapTo(q, x0, y0, x1, y1) < 40) {
-      if (q.real) { find(s, b, q); gouge(s, b, meat(power * sore(s, b, q.x, q.y), c), q.x, q.y, true); }
+      if (q.real) { find(s, b, q); gouge(s, b, meat(power, c), q.x, q.y, true); }
       else { q.shut = true; s.events.push({ e: 'wrong', x: q.x, y: q.y }); thrust(s, b, 0.55, q); }
       return true;
     }
@@ -2822,6 +2839,6 @@
     s.bolts = s.bolts.filter(b => !solidAt(s, b.x, b.y));
   }
 
-  const api = { reloads, nearly, KRAKEN, KR, summons, soft, limbAt, ARMS, paths, kitLv, refit, hone, WEAK, weakness, GOLDEN, GILDED, GANGS, AWARDS, progress, award, perk, knots, KIT, kitShown, kitHint, kitOn, outfit, WARDENS, warden, bits, jets, JET, HEAD, TAIL, SWARM, EEL, organs, eelR, atRock, OPEN, shown, unlocked, hint, petLv, petName, raise, PETS, tame, heel, fits, shoal, strike, sparking, veiled, soaked, WHALE, cavity, girth, within, beyond, tide, blow, heart, SQUID, limb, hide, moor, berth, TROPHIES, trophyOf, trophies, REMATCH, GUARD, foes, deepOf, dropRow, below, sink, drift, bore, stack, settle, cross, LAIR, STEP_DOWN, RING, WORM, track, locate, wrap, LAYERS, GATE, MINIS, BORDERS, isMini, layer, level, suitHp, stops, claim, LIVES, dwell, T, W, H, M_PER_TILE, ZONES, ARENA, ORES, FISH, FINDS, SCHOOL, SPAWNS, FIND_SPAWNS, CATALOG, TIER, clamOpen, load, strain, swim, GEAR, BEDROCK, BRX, BRY, idx, zoneAt, rng, generate, flood, newSave, stat, toughness, price, buy, finish, startDive, step, near, BODY, YOU, target, lead, solidAt, sees, bossEye, bossMouth };
+  const api = { SONG, compose, reloads, nearly, KRAKEN, KR, summons, soft, limbAt, ARMS, paths, kitLv, refit, hone, GOLDEN, GILDED, GANGS, AWARDS, progress, award, perk, knots, KIT, kitShown, kitHint, kitOn, outfit, WARDENS, warden, bits, jets, JET, HEAD, TAIL, SWARM, EEL, organs, eelR, atRock, OPEN, shown, unlocked, hint, petLv, petName, raise, PETS, tame, heel, fits, shoal, strike, sparking, veiled, soaked, WHALE, cavity, girth, within, beyond, tide, blow, heart, SQUID, limb, hide, moor, berth, TROPHIES, trophyOf, trophies, REMATCH, GUARD, foes, deepOf, dropRow, below, sink, drift, bore, stack, settle, cross, LAIR, STEP_DOWN, RING, WORM, track, locate, wrap, LAYERS, GATE, MINIS, BORDERS, isMini, layer, level, suitHp, stops, claim, LIVES, dwell, T, W, H, M_PER_TILE, ZONES, ARENA, ORES, FISH, FINDS, SCHOOL, SPAWNS, FIND_SPAWNS, CATALOG, TIER, clamOpen, load, strain, swim, GEAR, BEDROCK, BRX, BRY, idx, zoneAt, rng, generate, flood, newSave, stat, toughness, price, buy, finish, startDive, step, near, BODY, YOU, target, lead, solidAt, sees, bossEye, bossMouth };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

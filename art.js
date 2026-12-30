@@ -1019,7 +1019,7 @@
       for (let i = 0; i < 8; i++) { const x = 322 - i * 14; poly('#fffdf0', x, 24 + 50 * J - i * 2 * J, x - 10, 24 + 50 * J - i * 2 * J, x - 5, 24 + 50 * J - i * 2 * J - 15 * (0.35 + 0.65 * J)); }
       if (J <= 0.06) { c.strokeStyle = '#2a3c48'; c.lineWidth = 4; c.beginPath(); c.moveTo(330, 24); c.quadraticCurveTo(250, 40, 176, 18); c.stroke(); }
       // Eye
-      const mad = b.st === 'ram' || b.st === 'lurk' || b.st === 'roar'; dot('#31444f', 158, -14, 17); dot(dead || b.st === 'gape' || b.in ? '#8fa6b0' : '#7ff0ff', 158, -14, 11); if (!dead) { poly('#06222c', 160, -23, 164, -14, 160, -5, 156, -14); dot('#ffffff', 154, -18, 3); } poly(D1, 136, -32 + (mad ? 4 : 0), 182, -26 + (mad ? 8 : 0), 180, -19 + (mad ? 8 : -2), 138, -23 + (mad ? 4 : -2));
+      const mad = b.st === 'sing' || b.st === 'roar'; dot('#31444f', 158, -14, 17); dot(dead || b.st === 'gape' || b.in ? '#8fa6b0' : '#7ff0ff', 158, -14, 11); if (!dead) { poly('#06222c', 160, -23, 164, -14, 160, -5, 156, -14); dot('#ffffff', 154, -18, 3); } poly(D1, 136, -32 + (mad ? 4 : 0), 182, -26 + (mad ? 8 : 0), 180, -19 + (mad ? 8 : -2), 138, -23 + (mad ? 4 : -2));
       // Blowhole
       const hx = S.WHALE.hole, hy = -S.girth(hx); poly(E1, hx - 26, hy + 5, hx - 14, hy - 9, hx + 14, hy - 9, hx + 26, hy + 6);
       if (b.raw > 0) { const q = 1 + 0.15 * Math.sin(t * 16); dot('#ff5a7a', hx, hy - 4, 17 * q); dot('#ffd65c', hx, hy - 4, 10 * q); c.strokeStyle = '#ffe45c'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy - 4, 30 + Math.sin(t * 9) * 4, 0, 7); c.stroke(); } else poly('#22333d', hx - 13, hy - 6, hx + 13, hy - 6, hx + 8, hy - 2, hx - 8, hy - 2);
@@ -1061,8 +1061,8 @@
     c.restore();
   }
   function wave(ctx, q, t) { // a wall of sound with one way through
-    c = ctx; const top = S.ARENA.y0 * T, low = S.ARENA.y1 * T, g = S.WHALE.gap, a = Math.min(1, q.t * 4); c.lineCap = 'round';
-    for (const [y0, y1] of [[top, q.y - g], [q.y + g, low]]) { if (y1 - y0 < 6) continue; for (let i = 0; i < 3; i++) { c.strokeStyle = ['#ffffff', '#9feaff', '#4fb6d8'][i]; c.globalAlpha = a * [0.95, 0.6, 0.35][i]; c.lineWidth = 7 - i * 1.5; c.beginPath(); for (let y = y0; y <= y1; y += 12) { const x = q.x - q.dir * i * 13 + Math.sin(y * 0.05 + t * 14 + i) * 4; y === y0 ? c.moveTo(x, y) : c.lineTo(x, y); } c.stroke(); } }
+    c = ctx; const top = S.ARENA.y0 * T, low = S.ARENA.y1 * T, g = q.gap, a = q.hold && !q.back ? Math.min(1, 0.25 + q.t * 1.7) : 1, hue = q.back ? ['#ffffff', '#e0b8ff', '#a06be0'] : ['#ffffff', '#9feaff', '#4fb6d8']; c.lineCap = 'round';
+    for (const [y0, y1] of [[top, q.y - g], [q.y + g, low]]) { if (y1 - y0 < 6) continue; for (let i = 0; i < 3; i++) { c.strokeStyle = hue[i]; c.globalAlpha = a * [0.95, 0.6, 0.35][i]; c.lineWidth = 7 - i * 1.5; c.beginPath(); for (let y = y0; y <= y1; y += 12) { const x = q.x - q.dir * i * 13 + Math.sin(y * 0.05 + t * 14 + i) * 4; y === y0 ? c.moveTo(x, y) : c.lineTo(x, y); } c.stroke(); } }
     c.globalAlpha = a * 0.8; for (const v of [-1, 1]) dot('#ffffff', q.x, q.y + v * g, 6); c.globalAlpha = 1; c.lineCap = 'butt';
   }
 

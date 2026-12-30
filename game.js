@@ -134,7 +134,6 @@
     else if (e.e === 'guard') { word(e.x, e.y - 22, 'Blocked', '#8fe3ff', 16); bubble(e.x, e.y, 9, 26); tone(180, 320, 0.12, 'triangle', 0.14); }
     else if (e.e === 'tore') { word(e.x, e.y - 18, 'Tore free', '#ffb3a0', 14); noise(0.12, 1800, 0.1); warn('tore' + e.name, `${e.name} tore through. You need net level ${e.lv}`, 25); }
     else if (e.e === 'cower') { bubble(e.x, e.y, 6, 26); warn('cower', 'Your shark scared it off for now', 40); }
-    else if (e.e === 'weak') { word(e.x, e.y - 44, 'Weak spot!', '#ffd65c', 20); chips(e.x, e.y, '#ffd65c', 9); tone(988, 1480, 0.12, 'triangle', 0.1); }
     else if (e.e === 'plug') { word(e.x, e.y - 60, 'Plugged!', '#ffe45c', 22); shake = 6; noise(0.3, 700, 0.2); tone(300, 90, 0.3, 'square', 0.08); }
     else if (e.e === 'knot') { shake = 6; freeze = 0.05; chips(e.x, e.y, '#8ff7ff', 26); bubble(e.x, e.y, 10, 30); tone(1175, 520, 0.24, 'triangle', 0.13); word(e.x, e.y - 26, e.left ? `${e.left} left` : 'His heart is bare!', '#8ff7ff', e.left ? 17 : 22); if (!e.left) toast('Now cut his heart!', 2); }
     else if (e.e === 'veiled') { word(e.x, e.y - 26, 'Guarded', '#8ff7ff', 15); chips(e.x, e.y, '#8ff7ff', 4); tone(900, 700, 0.09, 'sine', 0.09); warn('veiled', 'The glowing knots guard his heart. Low ones first, before the acid', 7); }
@@ -232,7 +231,9 @@
     else if (e.e === 'free') { chunks.clear(); bellIn = 1; shake = 8; toast('A way out. Ride the bell home', 4); }
     else if (e.e === 'whale') toast('Swim over his head and make him blow', 4.5);
     else if (e.e === 'song') { shake = Math.max(shake, 5); tone(70, 150, 1.3, 'sine', 0.2); tone(210, 95, 1.7, 'sine', 0.1, 0.5); tone(105, 48, 1.8, 'triangle', 0.12, 0.7); }
-    else if (e.e === 'wave') { tone(190, 420, 0.45, 'sine', 0.13); tone(285, 630, 0.45, 'sine', 0.05); }
+    else if (e.e === 'wave') { const k = e.note === undefined ? 1 : 0.75 + e.note * 0.9; tone(190 * k, 420 * k, 0.45, 'sine', 0.13); tone(285 * k, 630 * k, 0.45, 'sine', 0.05); } // the higher the opening, the higher the note
+    else if (e.e === 'choir') toast('Follow the gaps in his song', 3.5);
+    else if (e.e === 'echo') { tone(420, 190, 0.4, 'sine', 0.1); tone(640, 300, 0.4, 'triangle', 0.04); }
     else if (e.e === 'spout') { shake = 9; for (let i = 0; i < 46; i++) parts.push({ x: e.x + (Math.random() - 0.5) * 26, y: e.y, vx: (Math.random() - 0.5) * 90, vy: -260 - Math.random() * 380, r: 2 + Math.random() * 5, life: 0.7 + Math.random() * 0.6, b: 1 }); noise(0.9, 1100, 0.34); }
     else if (e.e === 'crack') { word(e.x, e.y - 22, e.left ? (e.left === 1 ? 'One more!' : 'Crack!') : 'He’s choking!', '#ffe45c', 22); chips(e.x, e.y, '#ff5a7a', 14); tone(640, 150, 0.16, 'square', 0.11); shake = 6; freeze = 0.05; }
     else if (e.e === 'blubber') { chips(e.x, e.y, '#c6d8de', 3); tone(110, 80, 0.12, 'sine', 0.2); warn('blubber', 'Solid blubber. Hit his blowhole after he blows', 9); }
@@ -500,7 +501,7 @@
       } else if (kraken) { if (!kraken.under && kraken.st !== 'sleep') { lights.push([e.x, e.y, 330, 1]); if (kraken.st !== 'dead') for (const a of kraken.arms) lights.push([a.x, a.y, 105, 0.7]); } }
       else if (s.boss.waves) { const b = s.boss, h = S.heart(b); if (b.st !== 'sleep') { // he shines, faintly, and his insides more
         for (const x of [-420, -230, -60, 110, 270]) lights.push([b.x + x * b.dir, b.y, 230, (b.in ? 0.55 + see * 0.4 : 0.8) * S.veiled(b)]); if (see) lights.push([h.x, h.y, 190, see]); else if (b.raw > 0) lights.push([e.x, e.y, 130, 1]);
-        for (const q of b.waves) { A.wave(g, q, t); for (let y = S.ARENA.y0 * T; y < S.ARENA.y1 * T; y += 110) if (Math.abs(y - q.y) > S.WHALE.gap) lights.push([q.x, y, 110, 0.8]); } } }
+        for (const q of b.waves) { A.wave(g, q, t); for (let y = S.ARENA.y0 * T; y < S.ARENA.y1 * T; y += 110) if (Math.abs(y - q.y) > q.gap) lights.push([q.x, y, 110, 0.8]); } } }
       else if (s.boss.body) { const b = s.boss, on = b.st === 'sleep' ? 0.35 : 0.8; // it is its own light
         for (let i = 0; i < b.body.length; i += 5) lights.push([b.body[i].x, b.body[i].y + (b.st === 'dead' ? b.y - b.body[0].y : 0), 125 + 60 * b.live, on]); for (const q of S.organs(b)) lights.push([q.x, q.y, 95, 1]);
         for (const q of b.arcs) { A.arc(g, q, t); const n = Math.ceil(Math.hypot(q.x1 - q.x0, q.y1 - q.y0) / 80); for (let i = 0; i <= n; i++) lights.push([q.x0 + (q.x1 - q.x0) * i / n, q.y0 + (q.y1 - q.y0) * i / n, q.t < q.warn ? 55 : 130, 0.9]); }
@@ -633,7 +634,7 @@
     if (on) {
       const left = Math.max(0, b.hp) / b.maxHp;
       for (const i of $('bossbar').querySelectorAll('i')) i.style.transform = `scaleX(${left})`; // the pale one trails behind
-      $('bossname').textContent = b.name; const hate = S.weakness(small || s.boss); $('weak').textContent = `Weak to the ${S.GEAR[hate].name.toLowerCase()}`; $('weak').classList.toggle('on', held() === hate);
+      $('bossname').textContent = b.name; $('bossbar').style.opacity = b.st === 'sing' && innerHeight < 500 ? 0.3 : ''; // the openings can be behind it on a phone
       $('bosshp').textContent = b.fish ? `${b.fish.length} left` : `${Math.ceil(Math.max(0, b.hp)).toLocaleString()} / ${b.maxHp.toLocaleString()}`;
       $('bossbar').classList.toggle('open', b.st === 'stun' || b.st === 'stone' || b.st === 'gape' || (b.in && !b.sated) || b.raw > 0);
     }
@@ -701,7 +702,7 @@
     const rival = rivals.find(q => q.id === save.drop);
     $('bell').hidden = stops.length < 2; $('dive').innerHTML = save.drop ? `${save.drop === S.KRAKEN ? 'Let it take you' : 'Take the bell'}<small>${rival ? rival.id === S.KRAKEN ? 'down to the Kraken' : `to fight ${rival.name.replace(/^The /, 'the ')}` : `to ${places[stops.findIndex(q => q.id === save.drop)]}`}</small>` : 'Dive';
     $('belln').innerHTML = rivals.length ? `<button data-f="" aria-pressed="${!foeTab}">Start at</button><button data-f="1" aria-pressed="${foeTab}">Fight again</button>` : 'Start at';
-    $('drops').innerHTML = (foeTab ? rivals : stops).map((q, i) => `<button data-d="${q.id}" aria-pressed="${q.id === save.drop}" ${q.safe ? '' : 'aria-disabled="true"'}><b>${foeTab ? q.name : places[i]}</b><small>${q.safe ? (foeTab ? (q.weak ? `Weak to the ${S.GEAR[q.weak].name.toLowerCase()}` : 'Weakness changes') : q.id ? m(q.row).toLocaleString() + 'm' : 'Swim from the boat') : 'Needs a better suit'}</small></button>`).join('');
+    $('drops').innerHTML = (foeTab ? rivals : stops).map((q, i) => `<button data-d="${q.id}" aria-pressed="${q.id === save.drop}" ${q.safe ? '' : 'aria-disabled="true"'}><b>${foeTab ? q.name : places[i]}</b><small>${q.safe ? (q.id ? m(q.row).toLocaleString() + 'm' : 'Swim from the boat') : 'Needs a better suit'}</small></button>`).join('');
     const on = $('drops').querySelector('[aria-pressed=true]'); $('drops').scrollLeft = on ? on.offsetLeft - $('drops').offsetLeft - 60 : foeTab ? 1e5 : 0;
   }
   let open0 = []; // what the shop had when this dive began
