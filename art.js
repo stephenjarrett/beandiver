@@ -479,13 +479,16 @@
   const eyes = (x, y, z, r, r2, lid) => { for (const g of [-near(), near()]) { const deep = x * N + z * g * D, m = Math.min(1, deep / 3); if (deep <= 0) continue; const X = x * D - z * g * N; dot('#ffffff', X, y, r * m); dot('#12202c', X + 1.3 * D, y + 0.3, r2 * m); dot('#ffffff', X + 2.2 * D - 0.5 * N, y - 1.1, 1.15 * m); if (lid) lid(X, g, m); } };
   const collar = (col, x, top, low, front) => { const w = near() * (front ? 1 : -1), r = (low - top) / 2, y = (low + top) / 2; c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); for (let i = 0; i <= 8; i++) { const a = -1.571 + i * 0.3927; c.lineTo(x * D - w * Math.cos(a) * r * N, y + Math.sin(a) * r); } c.stroke(); };
   const front = (x, y, fn) => { if (N < 0.12) return; c.save(); c.translate(x * D, y); c.scale(N, 1); fn(); c.restore(); }; // only seen from the front
+  // How far through its strokes a pet is. The extra from swimming fast is added up as it goes (stepPet): multiplying the
+  // clock by a speed that keeps changing makes fins jump about, and worse the longer you play.
+  const beat = (q, t, rest, fast) => t * rest + (q.swum || 0) * fast;
   function pet(ctx, q, t) {
     c = ctx; D = Math.max(-1, Math.min(1, q.dir)); N = Math.sqrt(1 - D * D); c.save(); c.translate(q.x, q.y); const go = Math.min(1, Math.hypot(q.vx, q.vy) / 260), big = sized(q);
     c.rotate(tilt(q)); c.scale(big, big); ({ shark: pup, puff: ball, gulp: maw, gold: goldie, turtle: shelly }[q.kind] || squirt)(q, t, go); c.restore();
   }
   const BAND = lv => ['#e0453a', '#e0453a', '#7a4fe0', '#ffc02e'][lv || 1];
   function ball(q, t, go) { // a baby puffer: all cheeks, until it isn't
-    const p = Math.min(1, (q.puffed || 0) * 4), r = 11 + p * 11, w = Math.sin(t * (8 + go * 9)) * 3;
+    const p = Math.min(1, (q.puffed || 0) * 4), r = 11 + p * 11, w = Math.sin(beat(q, t, 8, 9)) * 3;
     flank(() => poly('#e8952a', -r + 2, 0, -r - 10, -7 + w, -r - 7, 0, -r - 10, 7 + w));
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + 0.2, l = r + 2 + p * 9; poly('#fff3c9', Math.cos(a - 0.12) * r * 0.95, Math.sin(a - 0.12) * r * 0.95, Math.cos(a) * l, Math.sin(a) * l, Math.cos(a + 0.12) * r * 0.95, Math.sin(a + 0.12) * r * 0.95); }
     fin(-near(), '#c97a1c', '#e8952a', -2, 1, r * 0.8, -10, 6 + w * 0.6, r + 6, -9, -3 + w * 0.6, r + 6);
@@ -495,7 +498,7 @@
     spot3('#ff9fc0', r * 0.45, 3.6, r * 0.62, 2); eyes(r * 0.5, -3, r * 0.45, 4.8, 3.2, p > 0.3 ? (X, g) => { const k = D + g * N; poly('#a3541a', X - 5, -8.5 - 1.5 * k, X + 5, -8.5 + 1.5 * k, X + 5, -6.7 + 1.3 * k, X - 5, -6.7 - 1.3 * k); } : null); dot('#a3541a', r * 0.88 * D, 2.4, 1.8);
   }
   function maw(q, t, go) { // a baby of the big one, and just as greedy
-    const w = Math.sin(t * (6 + go * 10)) * 3.5, bite = q.st === 'bite' ? 9 : q.chew > 0 ? 2 + Math.sin(t * 22) * 2 : 2.5 + Math.sin(t * 2) * 0.8, fat = q.chew > 0 ? 1.18 : 1;
+    const w = Math.sin(beat(q, t, 6, 10)) * 3.5, bite = q.st === 'bite' ? 9 : q.chew > 0 ? 2 + Math.sin(t * 22) * 2 : 2.5 + Math.sin(t * 2) * 0.8, fat = q.chew > 0 ? 1.18 : 1;
     flank(() => { poly('#6a3560', -13, 0, -27, -10 + w, -22, 0, -27, 9 + w); poly('#a85f97', -13, 0, -27, -10 + w, -22, 0); poly('#7d4372', -3, -11, -8, -20, -14, -8); }); front(-6, 0, () => poly('#7d4372', -2, -10, 0, -20, 2, -10));
     collar(BAND(q.lv), -4, -11 * fat, 11.5 * fat, false); lump('#a85f97', '#7d4372', 11.5, 11.5 * fat);
     flank(() => {
@@ -507,7 +510,7 @@
     collar(BAND(q.lv), -4, -11 * fat, 11.5 * fat, true); dot('#ffd042', -4 * D, 12.5 * fat, 2.6); eyes(5, -7, 5, 4.6, 3.1);
   }
   function shelly(q, t, go) { // a baby sea turtle with a job to do
-    const b = Math.sin(t * (3.4 + go * 4) - 1) * 4, f = Math.sin(t * (3.4 + go * 4)) * 7, G = '#5cc27f', K = '#3f9a63';
+    const b = Math.sin(beat(q, t, 2, 1.8) - 1) * 4, f = Math.sin(beat(q, t, 2, 1.8)) * 7, G = '#5cc27f', K = '#3f9a63';
     const flip = z => { fin(z, K, G, 8, 4, 8, 1, 5, 14, -7, 17 + f, 20, 1, 18 + f, 16, 9, 9, 8); fin(z, G, '#8fe3a4', 8, 4, 8, 1, 5, 14, -7, 17 + f, 20); };
     for (const z of [-1, 1]) fin(z, K, K, -12, 2, 6, -16, 0, 8, -25, 7 + b, 14, -19, 9 + b, 12); // back flippers
     flank(() => poly(G, -15, 1, -22, 0, -21, 4, -14, 5)); flip(-near());
@@ -552,7 +555,7 @@
     }
   }
   function goldie(q, t, go) { // small, round and very pleased with itself, trailing long fins
-    const w = Math.sin(t * (6 + go * 9)) * 4, g = q.glow || 0; c.globalAlpha = 0.16 + 0.14 * g; dot('#fff3a0', 0, 0, 24 + Math.sin(t * 5) * 2 * g); c.globalAlpha = 1;
+    const w = Math.sin(beat(q, t, 6, 9)) * 4, g = q.glow || 0; c.globalAlpha = 0.16 + 0.14 * g; dot('#fff3a0', 0, 0, 24 + Math.sin(t * 5) * 2 * g); c.globalAlpha = 1;
     flank(() => { poly('#ffb31f', -9, 0, -28, -15 + w, -23, -3 + w * 0.6, -30, 3 + w * 0.5, -23, 6 + w * 0.6, -26, 16 + w); poly('#ffe27a', -9, 0, -28, -15 + w, -23, -3 + w * 0.6); poly('#ffb31f', 4, -9, -3, -19 + w * 0.4, -14, -14 + w * 0.5, -9, -6); }); front(0, 0, () => poly('#ffb31f', -2, -9, 0, -19 + w * 0.4, 2, -9));
     fin(-near(), '#e08a14', '#ff9a1f', 1, 3, 9, -8, 11 + w * 0.5, 17, -7, 2, 15); collar('#e0453a', -2.5, -10.5, 10.5, false); lump('#ffd84a', '#ffb31f', 10.5, 11);
     flank(() => { poly('#ffd84a', 14, 0, 9, -8, 0, -11, -9, -6, -12, 0); poly('#ffb31f', 14, 0, -12, 0, -9, 7, 0, 11, 9, 8); poly('#fff3b8', 9, -8, 0, -11, -9, -6, 0, -5); }); front(0, 0, () => poly('#fff3b8', -6, -8.4, -3.5, -11, 3.5, -11, 6, -8.4, 0, -5.6));
@@ -562,7 +565,7 @@
   function squirt(q, t, go) {
     const g = q.glow || 0, h = 0.5 + 0.5 * Math.sin(t * (1.5 + g * 7)), hi = mix(mix('#63e6cf', '#7cc4ff', h * 0.6), '#fff3a0', g * h), lo = mix(mix('#2fae9f', '#4a86dd', h * 0.6), '#ffc23f', g * h);
     flank(() => { for (let i = -2; i < 3; i++) poly(lo, 9, i * 2.6 - 1.7, 9, i * 2.6 + 1.7, 17 - Math.abs(i), i * 3.6 + Math.sin(t * 7 + i) * 2.2); }); // a tuft of little arms
-    const w = k => Math.sin(t * (6 + go * 8) + k) * 2.6; // the frill: along the top and bottom from the side, out to both sides from the front
+    const w = k => Math.sin(beat(q, t, 6, 8) + k) * 2.6; // the frill: along the top and bottom from the side, out to both sides from the front
     flank(() => { for (let i = 0; i < 4; i++) { poly('#e8fffa', -14 + i * 6, -8, -8 + i * 6, -9, -11 + i * 6, -13 - w(i)); poly('#c9f3ec', -14 + i * 6, 8, -8 + i * 6, 9, -11 + i * 6, 13 + w(i + 1)); } });
     for (const z of [-1, 1]) front(0, 0, () => { for (let i = 0; i < 3; i++) poly(i ? '#c9f3ec' : '#e8fffa', z * 8, i * 4 - 7, z * 8, i * 4 - 1, z * (14 + w(i) * 0.7), i * 4 - 4 + w(i + 1) * 0.6); });
     const B = BAND(q.lv); collar(B, 0, -10.5, 10.5, false); lump(hi, lo, 9.8, 10.4);
@@ -571,7 +574,7 @@
     collar(B, 0, -10.5, 10.5, true); dot('#ffd042', 0, 11.5, 2.6); spot3('#ff9fc0', 5, 4, 5.6, 1.8); eyes(7, -2.5, 4.8, 4.6, 3.1);
   }
   function pup(q, t, go) {
-    const w = Math.sin(t * (6 + go * 12)) * (3 + go * 4), m = q.st === 'bite' ? 1 : 0, B = lv => ['#ff7a3a', '#ff7a3a', '#7a4fe0', '#ffc02e'][lv || 1];
+    const w = Math.sin(beat(q, t, 6, 12)) * (3 + go * 4), m = q.st === 'bite' ? 1 : 0, B = lv => ['#ff7a3a', '#ff7a3a', '#7a4fe0', '#ffc02e'][lv || 1];
     flank(() => poly('#5d7f9e', -14, 0, -26, -11 + w, -21, 0, -24, 8 + w)); flank(() => { poly('#5d7f9e', -1, -11, -7, -22, -9, -9); poly('#ffd9b0', -6.4, -18, -3.6, -17, -5, -13, -8, -14); }); front(-4, 0, () => poly('#5d7f9e', -2.4, -10, 0, -22, 2.4, -10)); // a plaster on its fin
     fin(-near(), '#4a6985', '#5d7f9e', 1, 6, 8, -8, 15 + w * 0.4, 18, -7, 5, 14); collar(B(q.lv), -2, -12, 10, false); lump('#7fa6c4', '#eef6fa', 10, 11.5, 0, -0.5);
     flank(() => { poly('#7fa6c4', 17, -2 - m * 4, 9, -11, -4, -12, -16, 0, 2, 2); poly('#eef6fa', 16, 4 + m * 5, 4, 1, -16, 0, -8, 9, 5, 11); poly('#a8c8de', 9, -11, -4, -12, 1, -5); poly('#8d2f3c', 15, 0 - m * 3, 5, 1.5, 14, 3 + m * 4); poly('#ffffff', 14, -1 - m * 3, 11, -0.5 - m * 2, 12.4, 3 - m * 2); }); // one tooth so far

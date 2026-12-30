@@ -2628,7 +2628,7 @@
   }
   function stepPet(s, dt) {
     const q = s.pet, p = s.p, away = s.boss.in; s.using = 'pet';
-    q.t += dt; q.bite -= dt; q.look -= dt; q.away = !!away;
+    q.t += dt; q.swum = (q.swum || 0) + dt * Math.min(1, Math.hypot(q.vx, q.vy) / 260); q.bite -= dt; q.look -= dt; q.away = !!away;
     if (away || Math.hypot(q.x - p.x, q.y - p.y) > 1700) { heel(s); return; } // it waits outside a whale
     const last = q.trail[q.trail.length - 1]; if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 26) { q.trail.push({ x: p.x, y: p.y }); if (q.trail.length > 90) q.trail.shift(); }
     const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), top = Math.max(340, swim(s) * 1.35);
