@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deep Bean • Ocean effects comparison</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+*{box-sizing:border-box}body{background:#041623;color:#e5fbfa;margin:0 auto;padding:clamp(16px,4vw,60px);max-width:1840px;font:600 17px/1.45 Nunito,system-ui}
+a{color:#8ce2dc}nav{display:flex;align-items:center;gap:18px;flex-wrap:wrap}nav a:first-child{background:#ffc855;border-radius:24px;color:#051830;text-decoration:none;padding:10px 23px;font-weight:900}
+h1,h2{font:400 clamp(36px,5vw,72px)/1.04 "Lilita One",system-ui;margin:40px 0 10px}h2{font-size:32px}p{color:#afd3d9;max-width:770px}section{display:grid;grid-template-columns:1fr 1fr;gap:16px}figure{margin:0;min-width:0}img,video{width:100%;display:block;border-radius:14px;background:#082337;max-height:78vh;object-fit:contain}figcaption{margin:6px 0 10px;color:#7ce4dc}figure+figure figcaption{color:#ffd269}select{max-width:100%;font:inherit;color:inherit;background:#13384c;padding:9px;border:1px solid #578592;border-radius:10px;margin:10px 0}@media(max-width:780px){section{grid-template-columns:1fr}}
+</style>
+<nav><a href="./">Play the preview</a><a href="https://beandiver.com/">Original game ↗</a><a href="https://github.com/zachrustick7/beandiver">Upstream source ↗</a></nav>
+<h1>Deep Bean · Ocean effects</h1>
+<p>Unofficial review build of Deep Bean by zachrustick7. Both versions use Canvas 2D. Pause a dive to cycle between Auto, High, Low and Off. Reduced motion keeps the original rendering.</p>
+<label>Compare a scene <select id="scenes"></select></label>
+<section>
+<figure><figcaption>Original · 59701a4</figcaption><a id="a"><img id="before" alt="Original"></a></figure>
+<figure><figcaption>Enhanced · High</figcaption><a id="b"><img id="after" alt="Enhanced"></a></figure>
+</section>
+<p>Open either image for full resolution. Captured in Chrome with seed 7, fixed simulation steps and test gear. Phone layouts use browser emulation. Bosses and late areas contain spoilers.</p>
+<h2>Swim from the surface</h2>
+<section>
+<figure><figcaption>Original</figcaption><video playsinline muted controls preload="metadata" src="before/swim.webm"></video></figure>
+<figure><figcaption>Enhanced</figcaption><video playsinline muted controls preload="metadata" src="after/swim.webm"></video></figure>
+</section>
+<p>Silent canvas recordings of the same steering input. The regular HUD is a separate layer. Preview progress stays in this browser, separate from beandiver.com.</p>
+<script>
+const scenes=document.getElementById('scenes');
+for(const [key,title] of Object.entries({'1280-shallow':'Sunny shallows','1280-surface':'Surface','1280-deep':'The Maw','1280-cave':'Kelp dusk','1280-menu':'Main menu','1280-reef-5':'The Ember Trench','1280-reef-7':'The Crystal Deep','1280-boss-0':'The Old Gulper','1280-boss-4':'The Ringworm','1280-boss-5':'Cinderjaw','1280-boss-6':'Gravebelly','1280-boss-7':'Livewire','1280-boss-8':'The Thousand Teeth','1280-boss-100':'The Kraken','390-shallow':'Phone · portrait','844-cave':'Phone · landscape','1024-boss-5':'Reduced motion · Cinderjaw'}))scenes.add(new Option(title,key));
+function show(){for(const side of ['before','after']){let img=document.getElementById(side);img.parentElement.href=img.src=side+'/'+scenes.value+'.jpg';img.alt=side+' · '+scenes.selectedOptions[0].text}}
+scenes.onchange=show;show();
+</script>
+</html>
+
