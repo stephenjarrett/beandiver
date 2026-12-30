@@ -642,7 +642,7 @@
     knife: v => `${v} damage`, tank: (v, i) => `${RIGS[Math.min(4, i)]}, ${v}s of air`, bag: v => `Holds ${v} kg`, fins: v => `${Math.round(v / 1.5)}% speed`,
     light: v => `${Math.round(v / 1.2)}% glow`, suit: (v, i) => `Safe to ${m(v).toLocaleString()}m` + (i ? `, +${S.suitHp(i) - 100} health` : ''),
     health: v => `${S.suitHp(save.gear.suit) + v} health`,
-    harpoon: (v, i) => v ? `${v} damage, reaches ${m(S.GEAR.harpoon.range[Math.min(4, i)] / T)}m` : 'Grabs loot, clams and small fish from afar',
+    harpoon: (v, i) => v ? `${v} damage, reaches ${m(S.GEAR.harpoon.range[Math.min(4, i)] / T)}m, reloads in ${+S.reloads(i).toFixed(2)}s` : 'Grabs loot, clams and small fish from afar',
     net: (v, i) => v ? `Holds ${v}, ${['', 'for small fish', 'strong enough for Sardines', 'strong enough for Blinkfish', 'strong enough for Glimmerfins'][i]}` : 'Scoops up whole schools of little fish',
     trident: v => v ? `+${v} damage to fish, shoves them off` : 'Fights big fish up close',
   };

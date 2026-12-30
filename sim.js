@@ -221,7 +221,7 @@
     // For fighting up close: added to the knife's damage, but only against fish and the monster.
     trident: { more: 35, name: 'Trident', levels: [0, 30, 60, 100], cost: [250, 900, 2200] },
     // Reaches what the knife cannot, but one slow shot at a time and it never mines.
-    harpoon: { more: 28, name: 'Harpoon', levels: [0, 30, 45, 65, 95], range: [0, 230, 270, 310, 350], reload: 1.75, cost: [150, 500, 1300, 2600] },
+    harpoon: { more: 28, name: 'Harpoon', levels: [0, 30, 45, 65, 95], range: [0, 230, 270, 310, 350], reload: [1.75, 1.75, 1.6, 1.45, 1.3], cost: [150, 500, 1300, 2600] },
     // For crowds of little fish: whoever fits is caught alive, up to this many. Anything bigger is only scratched.
     net: { name: 'Net gun', levels: [0, 6, 9, 13, 18], size: [0, 12, 14, 15, 16], wide: [0, 60, 68, 76, 84], range: [0, 210, 235, 260, 285], nick: [0, 5, 8, 11, 14], seat: 0.5, cost: [400, 1200, 2800, 5500] },
   };
@@ -229,6 +229,7 @@
   // Beating the Gulper unlocks upgrades past the end of each list, as long as you can pay
   // (fins only get a few).
   const level = (k, i) => { const G = GEAR[k], n = G.levels.length; return i < n ? G.levels[i] : G.levels[n - 1] + G.more * (i - n + 1); };
+  const reloads = i => i < 5 ? GEAR.harpoon.reload[i] : Math.max(1.1, 1.3 - 0.05 * (i - 4)); // every harpoon upgrade winds a little faster, but it never gets quick
   const suitHp = i => i < 4 ? GEAR.suit.hp[i] : 220 + 40 * (i - 3);
 
   function rng(seed) {
@@ -565,7 +566,7 @@
       dmg: new Map(), t: 0, over: null, left: false, events: [], drops: [], bag: [],
       kit: Object.fromEntries(Object.keys(KIT).map(k => [k, kitOn(save, k)])), side: [], tides: [], beat: 0, cuts: 0, brace: 0, bleeds: [],
       cap: stat(save, 'bag'), knife: stat(save, 'knife'), knifeLv: save.gear.knife, speed: stat(save, 'fins'),
-      trident: stat(save, 'trident') || 0, harpoon: stat(save, 'harpoon') || 0, range: GEAR.harpoon.range[Math.min(4, save.gear.harpoon || 0)], net: save.gear.net || 0, shot: null, reload: 0, seat: 1,
+      trident: stat(save, 'trident') || 0, harpoon: stat(save, 'harpoon') || 0, range: GEAR.harpoon.range[Math.min(4, save.gear.harpoon || 0)], net: save.gear.net || 0, shot: null, reload: 0, slow: reloads(save.gear.harpoon || 0), seat: 1,
       light: stat(save, 'light'), rated: stat(save, 'suit'), maxAir: stat(save, 'tank'), air: stat(save, 'tank'),
       maxHp: toughness(save), hp: toughness(save),
       p: { x: 30 * T, y: 2.2 * T, vx: 0, vy: 0, ax: 1, ay: 0, cd: 0, safe: 0 },
@@ -1066,7 +1067,7 @@
   }
   function fire(s) {
     const p = s.p;
-    s.reload = GEAR.harpoon.reload;
+    s.reload = s.slow;
     s.shot = { x: p.x + p.ax * 14, y: p.y + p.ay * 14, dx: p.ax, dy: p.ay, gone: 0, back: false, haul: null, t: 0, v: 0, sink: 0, crank: 0 };
     if (s.kit.triple) for (const a of s.kit.triple > 1 ? [-0.4, -0.2, 0.2, 0.4] : [-0.2, 0.2]) { const c = Math.cos(a), n = Math.sin(a), dx = p.ax * c - p.ay * n, dy = p.ax * n + p.ay * c; s.side.push({ x: p.x + dx * 14, y: p.y + dy * 14, dx, dy, gone: 0 }); }
     p.vx -= p.ax * 70; p.vy -= p.ay * 70;
@@ -2820,6 +2821,6 @@
     s.bolts = s.bolts.filter(b => !solidAt(s, b.x, b.y));
   }
 
-  const api = { nearly, KRAKEN, KR, summons, soft, limbAt, ARMS, paths, kitLv, refit, hone, WEAK, weakness, GOLDEN, GILDED, GANGS, AWARDS, progress, award, perk, knots, KIT, kitShown, kitHint, kitOn, outfit, WARDENS, warden, bits, jets, JET, HEAD, TAIL, SWARM, EEL, organs, eelR, atRock, OPEN, shown, unlocked, hint, petLv, petName, raise, PETS, tame, heel, fits, shoal, strike, sparking, veiled, soaked, WHALE, cavity, girth, within, beyond, tide, blow, heart, SQUID, limb, hide, moor, berth, TROPHIES, trophyOf, trophies, REMATCH, GUARD, foes, deepOf, dropRow, below, sink, drift, bore, stack, settle, cross, LAIR, STEP_DOWN, RING, WORM, track, locate, wrap, LAYERS, GATE, MINIS, BORDERS, isMini, layer, level, suitHp, stops, claim, LIVES, dwell, T, W, H, M_PER_TILE, ZONES, ARENA, ORES, FISH, FINDS, SCHOOL, SPAWNS, FIND_SPAWNS, CATALOG, TIER, clamOpen, load, strain, swim, GEAR, BEDROCK, BRX, BRY, idx, zoneAt, rng, generate, flood, newSave, stat, toughness, price, buy, finish, startDive, step, near, BODY, YOU, target, lead, solidAt, sees, bossEye, bossMouth };
+  const api = { reloads, nearly, KRAKEN, KR, summons, soft, limbAt, ARMS, paths, kitLv, refit, hone, WEAK, weakness, GOLDEN, GILDED, GANGS, AWARDS, progress, award, perk, knots, KIT, kitShown, kitHint, kitOn, outfit, WARDENS, warden, bits, jets, JET, HEAD, TAIL, SWARM, EEL, organs, eelR, atRock, OPEN, shown, unlocked, hint, petLv, petName, raise, PETS, tame, heel, fits, shoal, strike, sparking, veiled, soaked, WHALE, cavity, girth, within, beyond, tide, blow, heart, SQUID, limb, hide, moor, berth, TROPHIES, trophyOf, trophies, REMATCH, GUARD, foes, deepOf, dropRow, below, sink, drift, bore, stack, settle, cross, LAIR, STEP_DOWN, RING, WORM, track, locate, wrap, LAYERS, GATE, MINIS, BORDERS, isMini, layer, level, suitHp, stops, claim, LIVES, dwell, T, W, H, M_PER_TILE, ZONES, ARENA, ORES, FISH, FINDS, SCHOOL, SPAWNS, FIND_SPAWNS, CATALOG, TIER, clamOpen, load, strain, swim, GEAR, BEDROCK, BRX, BRY, idx, zoneAt, rng, generate, flood, newSave, stat, toughness, price, buy, finish, startDive, step, near, BODY, YOU, target, lead, solidAt, sees, bossEye, bossMouth };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
