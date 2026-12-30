@@ -3,6 +3,7 @@
   'use strict';
   const S = root.Sim, { T, W, H } = S;
   let c; // current 2D context
+  let effects = 0; // 0 keeps the original motion, 1 adds cues, 2 also draws wakes
 
   let gild = false; const GILT = {}; // while on, everything is drawn in gold: the same shapes, lit the same way
   const gilt = h => { if (h[0] !== '#' || h.length !== 7) { const u = /^hsl\(([\d.]+)/.exec(h); return u ? mix('#d99014', '#fff3b0', Math.abs(u[1] / 180 - 1)) : h; } if (GILT[h]) return GILT[h]; const [r, g, b] = rgb(h), k = (r * 0.4 + g * 0.45 + b * 0.15) / 255; return GILT[h] = k < 0.22 ? h : k < 0.6 ? mix('#8a5408', '#f7b21c', (k - 0.22) / 0.38) : mix('#f7b21c', '#fff7c9', (k - 0.6) / 0.4); };
@@ -339,7 +340,13 @@
   function fish(ctx, f, t, clock) {
     if (clock !== undefined) NOW.t = clock;
     c = ctx; c.save(); c.translate(f.x, f.y);
-    const F = S.FISH[f.kind]; if (F.deep) { c.restore(); warden(ctx, f, t); return; }
+    const F = S.FISH[f.kind];
+    if (effects && F.mini !== undefined && f.room && !f.under && f.kind !== 'widow') {
+      if (f.st === 'lunge') wake(0, 0, Math.atan2(f.vy, f.vx), F.r, t);
+      if (f.st === 'wind' || f.st === 'boil') ripple(0, 0, F.r * 1.4, Math.min(1, f.t), '#ffad94');
+      if (f.flash > 0) ripple(0, 0, F.r * 1.5, 1 - Math.min(1, f.flash * 9));
+    }
+    if (F.deep) { c.restore(); warden(ctx, f, t); return; }
     const big = F.big || 1, warn = f.st === 'wind' || f.st === 'volley', gape = warn || f.st === 'lunge' ? 1 : 0;
     if (warn) c.translate(Math.sin(t * 70) * 1.6, 0);
     if (big > 1) c.scale(big, big); else if (f.z) c.scale(1 + f.z * 0.14, 1 + f.z * 0.14); // the far side of a school looks smaller
@@ -351,6 +358,14 @@
     else if (!F.up && f.kind !== 'zap') { c.scale(f.dir, 1); c.rotate(Math.max(-0.7, Math.min(0.7, f.vy / (Math.abs(f.vx) + 60)))); }
     if (f.flash > 0) c.globalAlpha = 0.45;
     gild = !!F.gold; try { DRAW[F.look || f.kind](f, Math.sin(t * 11 + f.seed * 9) * 4, gape, t); } finally { gild = false; }
+    if (effects && clock !== undefined && !F.gold && f.st !== 'hide') {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3 + f.seed * 9);
+      if (f.kind === 'angler') dot('#fcffd2', 27, -21, 1.6 + pulse * 2);
+      if (f.kind === 'lantern' || f.kind === 'squid' || f.kind === 'jelly') {
+        const jelly = f.kind === 'jelly', squid = f.kind === 'squid';
+        for (let i = -1; i <= 1; i++) dot(jelly ? '#ffdfed' : '#daffff', squid ? 9 + i * 5 : i * 7, jelly ? -4 + i * i : 4, 0.85 + pulse);
+      }
+    }
     if (f.camp) { poly('#d8243c', 3, -F.r * 0.72, 8, -F.r * 0.66, 5, F.r * 0.66, 0, F.r * 0.72); poly('#ff6a5c', 3, -F.r * 0.72, 8, -F.r * 0.66, 7, -F.r * 0.2, 2, -F.r * 0.2); poly('#d8243c', 2, -F.r * 0.7, -9, -F.r * 0.95 + Math.sin(t * 9) * 2, -7, -F.r * 0.66); } // gang colours
     c.restore();
     if (F.gold && f.st !== 'hide') for (let i = 0; i < 3; i++) { const u = (t * 0.7 + i / 3) % 1, a = i * 2.1 + Math.floor(t * 0.7 + i / 3) * 1.7, X = f.x + Math.cos(a) * (F.r + 5), Y = f.y + Math.sin(a) * (F.r + 1), z = 7 * Math.sin(u * 3.14); poly('#fffbe0', X, Y - z, X + z * 0.22, Y - z * 0.22, X + z, Y, X + z * 0.22, Y + z * 0.22, X, Y + z, X - z * 0.22, Y + z * 0.22, X - z, Y, X - z * 0.22, Y - z * 0.22); }
@@ -364,9 +379,45 @@
 
   // ---- the guardians below the Gulper. Each is drawn at its true size, facing right.
   const stars = (x, y, wide, t) => { for (let i = 0; i < 4; i++) { const a = t * 4 + i * 1.571, X = x + Math.cos(a) * wide, Y = y + Math.sin(a) * 9; poly('#ffe45c', X - 6, Y, X - 1.5, Y - 1.5, X, Y - 6, X + 1.5, Y - 1.5, X + 6, Y, X + 1.5, Y + 1.5, X, Y + 6, X - 1.5, Y + 1.5); } };
+  // Water pushed aside by a fast swimmer, or drawn in towards an open mouth.
+  // Work in its own frame. Phase offsets keep the strokes moving without a particle list.
+  function wake(x, y, angle, width, t, inward = false) {
+    if (effects < 2) return;
+    c.save(); c.translate(x, y); c.rotate(angle);
+    c.strokeStyle = '#c7f5ff'; c.lineCap = 'round';
+    for (let i = 0; i < 12; i++) {
+      const u = (t * (inward ? 1.2 : 2.1) + i * 0.618) % 1;
+      const s = (i % 2 ? 1 : -1) * width * (0.65 + hash(i, 3, 5) * 0.45);
+      const d = inward ? 1 - u : u, X = (inward ? 1 : -1) * d * width * 3;
+      const Y = s * (inward ? 0.12 + d * 1.6 : 0.85 + d * 0.52);
+      c.globalAlpha = 0.4 * Math.sin(u * Math.PI); c.lineWidth = i % 3 ? 1.5 : 2.5;
+      c.beginPath(); c.moveTo(X, Y); c.lineTo(X + width * 0.54, Y + s * (inward ? 0.27 : -0.08)); c.stroke();
+    }
+    c.restore();
+  }
+  // A broken pressure ring. Use the state clock so the burst never outlives the event.
+  function ripple(x, y, r, u, colour = '#c7f5ff') {
+    if (u < 0 || u >= 1) return;
+    c.save(); c.strokeStyle = colour; c.lineWidth = 1 + 3 * (1 - u);
+    c.globalAlpha *= 0.65 * (1 - u); c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = 1.047 * i + u * 0.4, R = r * (0.5 + 0.65 * u);
+      c.moveTo(x + Math.cos(a) * R, y + Math.sin(a) * R); c.arc(x, y, R, a, a + 0.76);
+    }
+    c.stroke(); c.restore();
+  }
   function redlane(ctx, q, r, t) { // the strip something is about to come down
     c = ctx; const px = -q.uy * q.half, py = q.ux * q.half, k = Math.min(1, q.k); c.save(); c.beginPath(); c.rect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); c.clip();
     c.globalAlpha = 0.05 + 0.13 * k; poly('#ff4a5c', q.x + px, q.y + py, q.x + q.ux * q.len + px, q.y + q.uy * q.len + py, q.x + q.ux * q.len - px, q.y + q.uy * q.len - py, q.x - px, q.y - py);
+    if (effects) { // chevrons converge on the far end as the lane locks
+      c.save(); c.translate(q.x, q.y); c.rotate(Math.atan2(q.uy, q.ux));
+      c.globalAlpha = 0.25 + 0.45 * k;
+      for (let i = 0; i < 3; i++) {
+        const x = (0.15 + k * 0.5 + i * 0.12) * q.len;
+        poly('#ffd0c6', x - 10, -10, x + 4, 0, x - 10, 10, x - 4, 0);
+      }
+      c.restore();
+    }
     c.globalAlpha = 0.4 + 0.3 * k; c.strokeStyle = '#ff9aa6'; c.lineWidth = q.held ? 4 : 2.5; c.setLineDash([16, 12]); c.lineDashOffset = -t * 90; for (const v of [-1, 1]) { c.beginPath(); c.moveTo(q.x + px * v, q.y + py * v); c.lineTo(q.x + q.ux * q.len + px * v, q.y + q.uy * q.len + py * v); c.stroke(); } c.restore();
   }
   const WARDEN = {
@@ -413,6 +464,7 @@
       const list = f.wisps && f.wisps.length ? f.wisps : [{ x: f.x, y: f.y, dir: f.dir, real: true, st: f.st }], hurt = f.st === 'rest';
       for (const q of list) { // the same veil on all of them. Only one has breath in it
         const T0 = t + q.x * 0.01, aim = q.st === 'aim', dash = q.st === 'dash';
+        if (effects && dash) wake(q.x, q.y, Math.atan2(q.uy, q.ux), 28, t);
         if (aim && q.ux !== undefined) { const k = Math.min(1, q.t / 0.75); c.save(); c.globalAlpha = 0.25 + 0.5 * k; c.strokeStyle = '#ff6a78'; c.lineWidth = 3; c.setLineDash([12, 10]); c.lineDashOffset = -t * 120; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x + q.ux * 400, q.y + q.uy * 400); c.stroke(); c.restore(); }
         c.save(); c.translate(q.x + (aim ? Math.sin(t * 60) * 2 : 0), q.y + Math.sin(T0 * 2.2) * 3); if (dash) c.rotate(Math.max(-0.9, Math.min(0.9, Math.atan2(q.uy, Math.abs(q.ux)))) * (q.ux < 0 ? -1 : 1)); c.scale(q.dir || 1, 1); if (hurt) c.rotate(0.5); if (f.flash > 0) c.globalAlpha = 0.5;
         const w = k => Math.sin(T0 * 3 + k * 1.3) * 5, back = dash ? 34 : 0;
@@ -451,6 +503,7 @@
       for (const [v, z] of [[-1, 1], [1, 1], [-1, 0.45], [1, 0.45]]) { const sp = p * 62 * z; poly('#8f2352', v * 6, 40, v * (30 + sp), 14, v * (22 + sp * 1.2), -26 + p * 14, v * (p * 34), -52 + p * 18); poly(mad ? '#ff5a7a' : '#d9447f', v * 6, 40, v * (18 + sp * 0.7), 6, v * (16 + sp), -26 + p * 14, v * (p * 34), -52 + p * 18); }
       if (!out) { poly('#ffc0dc', -3, 34, 3, 34, 2, -46, -2, -46); for (const v of [-1, 1]) { poly('#1d0f1a', v * 5, -8, v * 17, -15, v * 16, -4); dot('#e4ff6a', v * 12, -9, 2.4); } } c.restore();
       for (const q of heads) if (q.st !== 'cut') {
+        if (effects && q.st === 'stuck') ripple(q.x, q.y, 68, q.t * 2.5);
         const open = q.st === 'rear' ? 1 : q.st === 'bite' ? 0.8 : q.st === 'stuck' ? 0.1 : 0.35 + 0.15 * Math.sin(t * 3 + q.i), a = q.gx !== undefined && q.st !== 'sway' ? Math.atan2(q.gy - by, Math.abs(q.gx - bx)) : 0;
         c.save(); c.translate(q.x + (q.st === 'rear' ? Math.sin(t * 60) * 1.6 : 0), q.y); c.scale(q.dir < 0 ? -1 : 1, 1); c.rotate(Math.max(-1.1, Math.min(1.1, a))); if (q.flash > 0) c.globalAlpha = 0.45;
         for (const v of [-1, 1]) { c.save(); c.scale(1, v); c.rotate(-open * 0.55); poly(v < 0 ? '#2f6238' : '#4f9a4c', -16, 0, -10, -18, 12, -21, 33, -6, 30, 0); poly('#ff6f9f', -8, -2, 8, -10, 28, -3, 28, 0); for (let i = 0; i < 4; i++) poly('#fff6d8', 6 + i * 7, -3, 11 + i * 7, -2, 9 + i * 7, 7); c.restore(); }
@@ -853,6 +906,8 @@
     c = ctx; c.save();
     if (b.st === 'dead') c.globalAlpha = Math.max(0, Math.min(1, 1.8 - b.t * 0.6));
     else if (b.flash > 0) c.globalAlpha = 0.8;
+    // A glint runs forward along the ridges as the worm tenses for a bite.
+    const squeeze = effects && b.st === 'wind' ? Math.min(1, b.t / 0.7) : 0;
     const step = 42, n = Math.floor(Math.max(0, b.len - 50) / step), at = [];
     for (let i = 0; i <= n; i++) {
       const back = 50 + i * step, left = b.len - back, thin = Math.min(1, 0.16 + left / 420), R = 87 * thin * (1 + 0.045 * Math.sin(t * 5 - i * 0.8));
@@ -863,6 +918,12 @@
     for (let i = n - 1; i >= 0; i--) {
       const a = at[i], z = at[i + 1], S1 = skin[i % 2];
       for (let j = 0; j < 3; j++) poly(S1[j], a[j].x, a[j].y, a[j + 1].x, a[j + 1].y, z[j + 1].x, z[j + 1].y, z[j].x, z[j].y);
+      if (effects && b.st !== 'dead') {
+        const wave = Math.sin(i * 0.65 + t * 4), lit = squeeze && i < 9 ? Math.max(0, 1 - Math.abs(i - 8 * (1 - squeeze)) / 3) : 0;
+        const alpha = c.globalAlpha; c.globalAlpha *= 0.15 + 0.12 * wave + 0.6 * lit;
+        poly(lit ? '#ffd18a' : '#ffe2cf', a[0].x, a[0].y, z[0].x, z[0].y, a[1].x, a[1].y);
+        c.globalAlpha = alpha;
+      }
       c.strokeStyle = '#5a2630'; c.lineWidth = 3; c.beginPath(); c.moveTo(a[0].x, a[0].y); c.quadraticCurveTo(a[1].x + (a[1].x - z[1].x) * 0.35, a[1].y + (a[1].y - z[1].y) * 0.35, a[3].x, a[3].y); c.stroke();
     }
     c.translate(b.x, b.y); c.rotate(b.ang); if (Math.cos(b.ang) < 0) c.scale(1, -1);
@@ -901,6 +962,10 @@
     if (b.st === 'heat' || b.st === 'swell') c.translate(Math.sin(t * 70) * 3 * (1 - ice), 0);
     else if (b.st === 'stone' && b.flash > 0) c.translate(Math.sin(t * 90) * 1.5, 0);
     const live = !ice && !dead;
+    if (effects && live) for (const arm of b.arms) {
+      if (arm.st === 'rear' && arm.gx !== undefined) ripple(arm.gx, arm.gy, 43, Math.max(0, 1 - arm.t / 0.72), '#ff9aa6');
+      if (arm.st === 'stuck') ripple(arm.gx, arm.gy, 98, arm.t * 2);
+    }
     // Arms, back ones first. The two long ones end in clubs, like a real squid's.
     for (const i of [0, 7, 2, 5, 1, 6, 3, 4]) {
       const q = S.limb(b, i, 17), arm = b.arms[i], hot = arm.st !== 'idle' || arm.hub > 0.5, back = i % 2 === 0, L = [], R = [], club = i === 1 || i === 6;
@@ -912,13 +977,13 @@
       for (let k = 0; k < 16; k++) {
         const M = [(L[k][0] + R[k][0]) / 2, (L[k][1] + R[k][1]) / 2], N = [(L[k + 1][0] + R[k + 1][0]) / 2, (L[k + 1][1] + R[k + 1][1]) / 2], o = k % 2;
         poly(back ? (o ? pal.b : pal.c) : (o ? pal.a : pal.b), ...L[k], ...L[k + 1], ...N, ...M); poly(back ? pal.c : (o ? pal.b : pal.c), ...M, ...N, ...R[k + 1], ...R[k]);
-        if (k > 2 && o) dot(k > 9 ? pal.hot : pal.glow, (M[0] + R[k][0]) / 2, (M[1] + R[k][1]) / 2, q[k].r * 0.34); // suckers, full of fire
+        if (k > 2 && o) dot(k > 9 ? pal.hot : pal.glow, (M[0] + R[k][0]) / 2, (M[1] + R[k][1]) / 2, q[k].r * (effects && live ? 0.36 + 0.1 * Math.sin(b.clock * 5 - k * 0.64 + i) : 0.34)); // suckers, full of fire
       }
     }
     const pulse = ice ? 0 : Math.sin(b.clock * 4.4), dash = b.st === 'jet' || b.st === 'erupt' ? 0.16 : b.st === 'aim' ? -0.1 : 0;
     c.translate(b.x, b.y); c.rotate(b.ang + Math.PI / 2); c.scale(1 - dash * 0.6 - pulse * 0.025, 1 + dash + pulse * 0.03);
     if (b.flash > 0 && b.st !== 'stone') c.globalAlpha *= 0.8;
-    const f = ice ? 0 : pulse * 9;
+    const f = ice ? 0 : pulse * 9 + (effects && live ? 5 * Math.sin(b.clock * 4.4 - 1.3) - dash * 46 : 0);
     for (const v of [-1, 1]) { // fins, beating
       poly(v < 0 ? pal.a : pal.b, 0, -122, 46 * v, -112 + f, 78 * v, -74 + f * 1.6, 34 * v, -58); poly(v < 0 ? pal.d : pal.a, 0, -122, 46 * v, -112 + f, 30 * v, -80);
       poly(pal.glow, 40 * v, -82 + f * 0.7, 74 * v, -75 + f * 1.6, 38 * v, -74 + f * 0.6);
@@ -1000,10 +1065,17 @@
     c = ctx; const alpha = 1; c.save(); c.translate(b.x, b.y); c.scale(w, 1);
     const pulse = Math.sin(b.clock * 1.6), shake = b.st === 'spout' && b.t < 0.8 ? Math.sin(t * 70) * 3 : b.flash > 0 ? Math.sin(t * 80) * 3 : 0; c.translate(shake, 0);
     const sway = x => x > -140 ? 0 : Math.sin(b.clock * 2.4 + x * 0.006) * ((-140 - x) / 300) ** 1.4 * (b.st === 'tail' ? 95 : b.in || b.st === 'gape' ? 14 : 40), J = Math.max(0, Math.min(1, b.jaw));
+    if (effects && !dead && !b.in) {
+      if (b.st === 'gulp') wake(330, 19, 0, 136, t, true);
+      if (b.st === 'tail') ripple(-420, 0, 165, Math.abs(b.t - 0.6) / 0.6, b.n ? '#c7f5ff' : '#ff9aa6');
+      if (b.st === 'spout') ripple(S.WHALE.hole, -S.girth(S.WHALE.hole), 80, Math.abs(b.t - 0.8) / 0.8, b.n ? '#c7f5ff' : '#ff9aa6');
+      if (b.st === 'waves' || b.st === 'sing' || b.st === 'roar') ripple(330, 8, 100, b.t * 1.6 % 1);
+      if (b.flash > 0) ripple(S.WHALE.hole, -S.girth(S.WHALE.hole), 75, 1 - Math.min(1, b.flash / 0.15));
+    }
     if (see > 0.01) guts(b, t, pulse, dead);
     const skin = () => {
       const up = x => -S.girth(x) + sway(x), low = x => S.girth(x) + sway(x), [A1, B1, C1, D1, E1] = PALE;
-      const fy = sway(-440); // flukes
+      const fy = sway(-440) + (effects && !dead ? Math.sin(b.clock * 2.4 - 3.4) * 14 : 0); // flukes
       poly(D1, -330, sway(-330) - 14, -430, fy - 10, -520, fy - 84, -486, fy - 4, -520, fy + 70, -430, fy + 12, -330, sway(-330) + 20); poly(B1, -330, sway(-330) - 14, -430, fy - 10, -520, fy - 84, -486, fy - 4, -430, fy);
       const xs = [-345, -290, -230, -165, -95, -20, 55, 130, 200, 262, 305, 329];
       for (let i = 0; i < xs.length - 1; i++) { // facets in five bands, light above
@@ -1091,7 +1163,8 @@
     const grey = dead || quiet ? 0.45 : 0, tone = h => grey ? mix(h, '#10162e', grey) : h;
     const P = N.map((q, i) => { const a = N[Math.max(0, i - 1)], z = N[Math.min(n - 1, i + 1)], x = a.x - z.x, y = a.y - z.y, l = Math.hypot(x, y) || 1, r = S.eelR(i); return { x: q.x, y: q.y, r, nx: y / l, ny: -x / l }; }), roll = b.side; // which way up it is, and halfway round while it rolls over
     const at = (p, k) => [p.x + p.nx * p.r * k * roll, p.y + p.ny * p.r * k * roll], edge = (p, k) => [p.x + p.nx * p.r * k, p.y + p.ny * p.r * k];
-    const fin = i => P[i].r * 1.05 + (9 + 5 * Math.sin(b.clock * 7 - i * 0.75)) * Math.min(1, i / 5) * Math.min(1, (n - i) / 6), F = i => [P[i].x + P[i].nx * fin(i) * roll, P[i].y + P[i].ny * fin(i) * roll];
+    const spread = !effects ? 9 : slack || dead ? 4 : b.st === 'aim' ? 16 : b.st === 'dash' ? 5 : 10 + 2 * Math.sin(b.clock * 2);
+    const fin = i => P[i].r * 1.05 + (spread + 5 * Math.sin(b.clock * 7 - i * 0.75)) * Math.min(1, i / 5) * Math.min(1, (n - i) / 6), F = i => [P[i].x + P[i].nx * fin(i) * roll, P[i].y + P[i].ny * fin(i) * roll];
     const hunt = b.st === 'hunt', lit = b.st === 'coil' || slack, spots = S.EEL.organs[b.phase || 0];
     for (let i = n - 2; i >= 0; i--) { // tail first, so its head is always on top
       const p = P[i], q = P[i + 1], o = i % 2;
@@ -1126,6 +1199,15 @@
     const h = N[0], bite = b.st === 'dash' || b.st === 'ring' || b.st === 'weave' ? 1 : hunt ? 0.6 + 0.4 * Math.sin(b.clock * 9) : b.st === 'aim' || b.st === 'sparks' ? 0.7 : slack ? 0.45 : b.st === 'coil' ? 0.25 : 0.15, J = bite * 17;
     c.translate(h.x, h.y); c.rotate(b.ang); c.scale(1.12, (roll < 0 ? -1 : 1) * Math.max(0.3, Math.abs(roll)) * 1.12);
     if (b.st === 'aim') c.translate(Math.sin(t * 70) * 2.5, 0);
+    if (effects && b.st === 'aim') {
+      const k = Math.min(1, b.t / (b.phase === 2 ? 0.72 : 0.85));
+      c.save(); c.globalAlpha = 0.4 + k * 0.45;
+      for (let i = 0; i < 3; i++) {
+        const x = 74 + i * 23 + k * 25;
+        poly('#ff9aa6', x, -10, x + 13, 0, x, 10, x + 6, 0);
+      }
+      c.restore();
+    }
     if (b.flash > 0 && slack) c.globalAlpha *= 0.8;
     poly(tone('#d83f9c'), -18, -24, -2, -42, 6, -25); poly(tone('#ff5fb8'), -30, -24, -20, -40, -4, -26); // crest
     poly('#1a0b1e', 4, -4, 60, -6 - J * 0.4, 58, 8 + J, 6, 16); poly('#7a2450', 8, 4, 40, 4 + J * 0.5, 34, 9 + J * 0.6, 8, 13);
@@ -1149,8 +1231,8 @@
 
   // One piranha, 24 long. Blunt head, jaw that sticks out, red belly. They are drawn by the hundred, so it is
   // only a few facets each: dark back, belly, tail, teeth, eye.
-  function tooth(x, y, vx, vy, dir, seed, t, k, mad, gold, flash, hang) {
-    const d = dir < 0 ? -1 : 1, thin = Math.max(0.25, Math.abs(dir)), a = Math.max(-0.7, Math.min(0.7, Math.atan2(vy, Math.abs(vx) + 60))), C = Math.cos(a) * k, D = Math.sin(a) * k, w = Math.sin(t * 17 + seed * 40) * 3 * (hang ? 0.3 : 1), bite = hang ? 0 : 1.2 + Math.sin(t * 13 + seed * 60) * 1.2;
+  function tooth(x, y, vx, vy, dir, seed, t, k, mad, gold, flash, hang, phase = seed * 40) {
+    const d = dir < 0 ? -1 : 1, thin = Math.max(0.25, Math.abs(dir)), a = Math.max(-0.7, Math.min(0.7, Math.atan2(vy, Math.abs(vx) + 60))), C = Math.cos(a) * k, D = Math.sin(a) * k, w = Math.sin(t * 17 + phase) * 3 * (hang ? 0.3 : 1), bite = hang ? 0 : 1.2 + Math.sin(t * 13 + seed * 60) * 1.2;
     const P = (col, ...p) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < p.length; i += 2) { const u = p[i] * thin, X = x + (u * C - p[i + 1] * D) * d, Y = y + u * D + p[i + 1] * C; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); } c.closePath(); c.fill(); };
     const back = flash ? '#ffffff' : gold ? '#ffd23f' : seed < 0.33 ? '#2f5560' : seed < 0.66 ? '#3a6470' : '#274852', belly = flash ? '#ffffff' : gold ? '#fff0a0' : mad ? '#ff3b30' : '#e2503c';
     P(back, -8, 0, -15, -7 + w, -13, w * 0.6, -15, 7 + w); P(back, 11, -1, 6, -7, -2, -9.5, -9, -2, -9, 1, 9, 1); P(belly, 9, 0, -9, 0, -5, 6, 2, 8, 9, 5 + bite); P(gold ? '#fff8d0' : '#557f8a', -2, -9.5, 6, -7, 1, -4);
@@ -1166,7 +1248,14 @@ const R = S.ARENA; redlane(ctx, b.lane, { x0: R.x0 * T, x1: R.x1 * T, y0: R.y0 *
     if (m && !quiet && b.st !== 'rout') { // one thought, running out along the shoal
       c.lineCap = 'round'; for (let i = 0; i < 9; i++) { const q = F[Math.floor(hash(i, Math.floor(t * 5 + i * 0.7), 4) * F.length)]; if (!q || q === m || Math.hypot(q.x - m.x, q.y - m.y) > 330) continue; const k = (t * 5 + i * 0.7) % 1; c.globalAlpha = 0.5 * (1 - k); c.strokeStyle = '#ffe89a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(m.x, m.y); c.lineTo(q.x, q.y); c.stroke(); } c.globalAlpha = 1;
     }
-    for (const q of F) if (q !== m) tooth(q.x, q.y, q.vx, q.vy, q.dir, q.seed, hang ? t * 0.4 : t, 1 + q.seed * 0.24, mad, false, q.flash > 0, hang);
+    // During formation a tail beat travels down the giant fish. Out of breath, they lose the rhythm.
+    const together = effects && (b.st === 'form' || b.st === 'lunge'), dx = together ? Math.cos(b.ang) : 0, dy = together ? Math.sin(b.ang) : 0;
+    const beat = hang ? t * 0.4 : effects && b.st === 'pant' ? t * 0.6 : t;
+    for (const q of F) if (q !== m) {
+      const phase = together ? ((q.x - b.x) * dx + (q.y - b.y) * dy) * 0.033 : q.seed * 40;
+      if (effects && q.flash > 0) ripple(q.x, q.y, 20, 1 - Math.min(1, q.flash * 10));
+      tooth(q.x, q.y, q.vx, q.vy, q.dir, q.seed, beat, 1 + q.seed * 0.24, mad, false, q.flash > 0, hang, phase);
+    }
     if (m) { const k = 1 + 0.12 * Math.sin(t * 7); c.globalAlpha = quiet ? 0.12 : 0.28; dot('#ffe45c', m.x, m.y, 30 * k); c.globalAlpha = 1; if (!quiet) { c.strokeStyle = '#ffe45c'; c.lineWidth = 2.5; c.beginPath(); c.arc(m.x, m.y, 23 * k, 0, 7); c.stroke(); } tooth(m.x, m.y, m.vx, m.vy, m.dir, 0.5, t, 1.3, false, true, m.flash > 0); }
     if (hang) for (let i = 0; i < F.length; i += 6) { const q = F[i], a = t * 5 + i; for (const z of [0, 2.1, 4.2]) dot('#ffe45c', q.x + Math.cos(a + z) * 11, q.y - 14 + Math.sin(a + z) * 3.5, 1.8); } // seeing stars
     c.restore();
@@ -1201,8 +1290,9 @@ const R = S.ARENA; redlane(ctx, b.lane, { x0: R.x0 * T, x1: R.x1 * T, y0: R.y0 *
     // the head: a great cowl, with his arms piled round the foot of it
     if (b.dark < 0.98 || b.st === 'stun') {
       c.save(); c.globalAlpha = b.st === 'dead' ? Math.max(0, Math.min(1, 1.7 - b.t * 0.3)) : 1; c.translate(b.x + (b.st === 'stun' ? Math.sin(t * 34) * 1.5 : 0), b.y);
-      const br = 1 + 0.018 * Math.sin(t * 1.6), sway = Math.sin(t * 0.8) * 5;
-      for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, k = Math.floor(i / 2), p = []; for (let j = 0; j <= 9; j++) { const q = j / 9; p.push([s * (56 + k * 22 + q * (120 + k * 34) + Math.sin(q * 6 + t * 1.3 + i) * 13 * q), 74 + k * 5 - Math.sin(q * 2.6 + 0.2) * (62 - k * 17) + q * 52 + Math.cos(q * 5 + t * 1.1 + i * 2) * 9 * q]); } limb(ctx, p, 25 - k * 2, 4, t, 0.25, hurt, s); }
+      const strain = effects ? b.beak * 0.7 + (b.st === 'reach' ? 0.45 : b.st === 'stun' ? -0.35 : 0) : 0;
+      const br = 1 + 0.018 * Math.sin(t * 1.6), sway = Math.sin(t * 0.8) * (5 + 8 * strain);
+      for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, k = Math.floor(i / 2), p = []; for (let j = 0; j <= 9; j++) { const q = j / 9; p.push([s * (56 + k * 22 + q * (120 + k * 34) + Math.sin(q * 6 + t * 1.3 + i) * (13 + 22 * strain) * q), 74 + k * 5 - Math.sin(q * 2.6 + 0.2) * (62 - k * 17) + q * 52 + Math.cos(q * 5 + t * 1.1 + i * 2) * 9 * q]); } limb(ctx, p, 25 - k * 2, 4, t, 0.25, hurt, s); }
       c.scale(br, 2 - br);
       poly(col(0), -122, 40, -138, -20, -104, -92, -58, -150, sway, -196, 58, -150, 104, -92, 138, -20, 122, 40, 70, 118, 0, 134, -70, 118);
       poly(col(1), -122, 40, -138, -20, -104, -92, -50, -60, -76, 24); poly(col(2), -104, -92, -58, -150, sway, -196, 0, -104, -50, -60); poly(col(1), sway, -196, 58, -150, 104, -92, 50, -60, 0, -104); poly(col(0), 104, -92, 138, -20, 122, 40, 76, 24, 50, -60);
@@ -1223,6 +1313,7 @@ const R = S.ARENA; redlane(ctx, b.lane, { x0: R.x0 * T, x1: R.x1 * T, y0: R.y0 *
       else { dot('#e9e2c6', 0, -3, 15); poly('#e9e2c6', -9, 6, 9, 6, 7, 17, -7, 17); dot('#1a1420', -6, -3, 4.4); dot('#1a1420', 6, -3, 4.4); }
       c.restore(); }
     for (const l of b.limbs) if (l.st !== 'warn' && l.out > 4) { c.save(); if (l.st === 'gone') c.globalAlpha = Math.max(0, 1 - l.t * 1.2); const fall = l.st === 'gone' ? l.t * 60 : 0; c.translate(0, fall); limb(ctx, wave(l, -40, l.out), 23, 10, t, l.st === 'lie' ? 1 : 0.6, l.flash > 0); c.restore();
+      if (effects && l.st === 'lie') ripple(l.x + l.ux * l.out, l.y + l.uy * l.out, 92, l.t * 2);
       if (l.st === 'lie' && l.hp < l.max) { const q = S.limbAt(l, l.out * 0.5); c.fillStyle = '#04161fd9'; c.fillRect(q.x - 31, q.y - 41, 62, 8); c.fillStyle = '#ff7d6b'; c.fillRect(q.x - 29, q.y - 39, 58 * l.hp / l.max, 4); } }
     if (b.sweep && b.sweep.r > 20) { const w = b.sweep, p = []; const lag = w.t > w.warn ? 0.22 * w.dir : 0; for (let i = 0; i <= 16; i++) { const k = i / 16, a = w.a - lag * k * k + Math.sin(t * 3 + k * 4) * 0.03; p.push([b.x + Math.cos(a) * w.r * k, b.y - 40 + Math.sin(a) * w.r * k]); } limb(ctx, p, 34, 13, t, 1); }
     for (const h of b.hands) { c.save(); if (h.st === 'gone') c.globalAlpha = Math.max(0, 1 - h.t * 1.2); const p = [], dx = h.x - h.bx, dy = h.y - h.by, n = Math.max(5, Math.ceil(Math.hypot(dx, dy) / 44)); for (let i = 0; i <= n; i++) { const k = i / n, s = Math.sin(k * 5 + t * 3 + h.seed * 6) * 26 * k * (1 - k) * 2; p.push([h.bx + dx * k * (0.55 + 0.45 * k) + s, h.by + dy * k]); }
@@ -1232,7 +1323,35 @@ const R = S.ARENA; redlane(ctx, b.lane, { x0: R.x0 * T, x1: R.x1 * T, y0: R.y0 *
     for (const q of b.eyes) if (q.open > 0.02) { c.save(); c.translate(q.x, q.y); c.rotate((q.seed - 0.5) * 0.5); lidded(0, 0, 30, q.open, q.gx, q.gy, t, true); c.restore(); }
   }
 
+  // Draw behind the body. Use only simulation state, so nothing persists across dives.
+  function pressure(ctx, b, t) {
+    c = ctx;
+    const st = b.st, x = b.x, y = b.y, age = b.t;
+    if (st === 'dead') {
+      if (age > 2.4) return;
+      ripple(x, y, 360, age / 0.95);
+      if (effects < 2) return;
+      c.save(); c.lineWidth = 1.8; c.strokeStyle = '#d1f9ff';
+      for (let i = 0; i < 36; i++) {
+        const u = (age - hash(i, 1, 3) * 0.55) / 1.85;
+        if (u < 0 || u > 1) continue;
+        const d = (0.25 + hash(i, 1, 5)) * (70 + 180 * Math.sqrt(u));
+        const X = x + d * Math.cos(i * 2.4) + 10 * Math.sin(u * 9 + i), Y = y + d * 0.6 * Math.sin(i * 2.4) - 260 * u * u;
+        c.globalAlpha = (1 - u) * 0.85;
+        c.beginPath(); c.arc(X, Y, 2 + (i % 6) * (1 + u), 0, 7); c.stroke();
+      }
+      c.restore(); return;
+    }
+    if (st === 'sleep' || b.under || b.dark > 0.6 || b.trait === 'whale') return;
+    if (b.flash > 0) ripple(x, y, 175, 1 - Math.min(1, b.flash / 0.12), '#ffedb2');
+    if (st === 'stun' || st === 'rest' || st === 'pant' || st === 'roar') ripple(x, y, 240, age * 1.65);
+    if (st === 'charge') wake(x, y, Math.atan2(b.vy, b.vx), 110, t);
+    if (st === 'lunge' || st === 'jet' || st === 'erupt' || st === 'dash') wake(x, y, b.ang, st === 'dash' ? 36 : st === 'jet' ? 64 : 108, t);
+    if (st === 'inhale') wake(x + b.dir * 135, y + 18, b.dir > 0 ? 0 : Math.PI, 130, t, true);
+  }
+
   function boss(ctx, b, t, quiet, see = 0) {
+    if (effects && b.t !== undefined) pressure(ctx, b, t);
     if (b.trait === 'kraken') return kraken(ctx, b, t, quiet);
     if (b.trait === 'swarm') return swarm(ctx, b, t, quiet);
     if (b.trait === 'eel') return eel(ctx, b, t, quiet);
@@ -1250,9 +1369,10 @@ const R = S.ARENA; redlane(ctx, b.lane, { x0: R.x0 * T, x1: R.x1 * T, y0: R.y0 *
     if (st === 'aim' || st === 'quake' && b.t < 0.75) c.translate(Math.sin(t * 60) * 4, 0);
     if (b.flash > 0) c.globalAlpha = 0.75;
     if (st === 'dead') { c.rotate(Math.min(1.2, b.t * 0.4)); c.globalAlpha = Math.max(0, Math.min(1, 1.6 - b.t * 0.25)); }
-    const w = Math.sin(t * 2.4) * 22, j = open * 58, [A, B, C, D, E, iris] = HIDES[b.look || 0];
+    const flex = !effects || st === 'dead' ? 0 : st === 'tail' ? -34 * (b.sweep || 0) : st === 'aim' ? -22 : st === 'charge' ? 18 : 9 * Math.sin(t * 3.6 - 1.2);
+    const w = Math.sin(t * 2.4) * 22 + flex, j = open * 58, [A, B, C, D, E, iris] = HIDES[b.look || 0];
     poly(D, -130, -8, -235, -70 + w, -205, 0 + w * 0.5, -240, 62 + w, -130, 24); poly(C, -130, -8, -235, -70 + w, -205, w * 0.5);
-    poly(C, -20, -84, -58, -138, -98, -62); { const k = Math.sin(t * 1.9 + 1) * 12; poly(D, -30, 78, -70 + k, 128 - Math.abs(k) * 0.7, -96, 56); } // he sculls with it
+    poly(C, -20, -84, -58 - flex * 0.36, -138 + Math.abs(flex) * 0.32, -98, -62); { const k = Math.sin(t * 1.9 + 1) * 12; poly(D, -30, 78, -70 + k, 128 - Math.abs(k) * 0.7, -96, 56); } // he sculls with it
     poly(B, -150, 4, -96, -66, -20, -18); poly(A, -96, -66, -10, -96, -20, -18); poly(E, -10, -96, 82, -80, 40, -14, -20, -18); poly(A, 82, -80, 150, -22 - j * 0.35, 40, -14);
     poly('#14040c', -20, -18, 40, -14, 150, -22 - j * 0.35, 142, 30 + j, 30, 34, -30, 20); // gullet
     poly(C, -150, 4, -20, -18, -30, 20, -84, 66); poly(D, -84, 66, -30, 20, 30, 34, -4, 95); poly(C, -4, 95, 30, 34, 142, 30 + j, 86, 78 + j * 0.6);
@@ -1349,5 +1469,5 @@ const R = S.ARENA; redlane(ctx, b.lane, { x0: R.x0 * T, x1: R.x1 * T, y0: R.y0 *
     c.restore();
   }
 
-  root.Art = { set base(n) { below = n; }, set lair(v) { abyssal = v || false; }, limb, coil, kraken, rock: y => stone(y, STONE), gloom, night, bolt, bell, hole, tile, plant, fish, pet, beams, bean, arm, ropes, FIT, side, tide, shot, net, muzzle, sack, sackSize, boat, trophy, boss, fry, arc, lane, current, wave, reach, geyser, lava, mine, item, scene, find, water, poly, hash, ORE, STONE, shade, use: ctx => { c = ctx; } };
+  root.Art = { set effects(level) { effects = level; }, set base(n) { below = n; }, set lair(v) { abyssal = v || false; }, limb, coil, kraken, rock: y => stone(y, STONE), gloom, night, bolt, bell, hole, tile, plant, fish, pet, beams, bean, arm, ropes, FIT, side, tide, shot, net, muzzle, sack, sackSize, boat, trophy, boss, fry, arc, lane, current, wave, reach, geyser, lava, mine, item, scene, find, water, poly, hash, ORE, STONE, shade, use: ctx => { c = ctx; } };
 })(self);

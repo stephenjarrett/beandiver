@@ -411,10 +411,12 @@
     for (const q of b.junk) if (q.x) lights.push([q.x, q.y, 46, 0.8]);
     if (b.pull > 0) lights.push([b.x, b.y + 30, 190, b.pull]);
   }
+  const ocean = window.createOcean?.(g, S);
   let see = 0; // how far Gravebelly's side has faded
   function draw(dt) {
     const p = s.p, home = mode === 'home', fight = mode !== 'ride' && ((s.boss.st !== 'sleep' && !(s.boss.st === 'dead' && s.boss.t > 3)) || !!mini());
     A.FIT.gilt = save.gilt && !save.plain; A.base = home ? 0 : s.base; A.lair = !home && s.lair && s.boss; const riding = mode === 'ride' ? ride : null, sea = home ? 0 : s.base * T; // sea: how far this map is below the surface
+    const effects = ocean ? ocean.begin(dt) : 0; A.effects = effects;
     easeAim(dt); const lx = Math.cos(aimA), ly = Math.sin(aimA); let me = null;
     const want = base * (home || !fight ? 1 : s.boss.trait === 'worm' && s.boss.st !== 'sleep' ? 0.66 : s.boss.trait === 'squid' ? 0.64 : s.lair ? (s.boss.st === 'pull' ? 0.5 : 0.6) : s.boss.trait === 'eel' || s.boss.trait === 'swarm' ? 0.66 : s.boss.trait === 'whale' ? (s.boss.in ? 0.94 : 0.6) : 0.72);
     see += ((s.boss.in || s.boss.trait === 'whale' && s.boss.st === 'dead' || s.corpse && s.corpse.in ? 1 : 0) - see) * Math.min(1, dt * 4.5); if (see < 0.004) see = 0;
@@ -446,7 +448,7 @@
       for (let i = -9; i < 10; i++) { const x = W * T / 2 + i * 190 + cam.x * 0.0, h = 34 + A.hash(i + 20, 3, 1) * 70; A.poly('#8ccfae', x - 150, 0, x, -h, x + 20, 0); A.poly('#6bb79a', x, -h, x + 150, 0, x + 20, 0); }
       for (let i = 0; i < 6; i++) { const x = X0 + ((i * 330 + t * 7) % (X1 - X0 + 300)) - 150, y = -190 - (i % 3) * 60; A.poly('#ffffff', x - 44, y, x - 18, y - 20, x + 10, y - 26, x + 40, y - 10, x + 54, y); A.poly('#e2f4f2', x - 44, y, x + 54, y, x + 24, y + 9, x - 24, y + 8); }
     }
-    if (depth < 50) { // sunbeams
+    if (!effects && depth < 50) { // sunbeams
       g.fillStyle = '#ffffff'; g.globalAlpha = 0.09 * Math.max(0, 1 - Math.max(0, depth) / 50);
       for (let i = 0; i < 7; i++) { const x = X0 + ((i * 260 - cam.x * 0.3) % (X1 - X0 + 400) + X1 - X0 + 400) % (X1 - X0 + 400) - 100, w = 40 + Math.sin(t * 0.5 + i) * 14; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w - 260, 1100); g.lineTo(x - 340, 1100); g.fill(); }
       g.globalAlpha = 1;
@@ -459,6 +461,7 @@
       const x = ox * 260 - cam.x * 0.45 + cam.x + h * 200, y = oy * 260 - (cam.y + sea) * 0.45 + cam.y - 100, r = 70 + h * 160;
       if (y + sea - r > 520) A.poly(fc, x - r, y + r * 0.3, x - r * 0.5, y - r * 0.5, x + r * 0.3, y - r * 0.6, x + r, y, x + r * 0.5, y + r * 0.6, x - r * 0.4, y + r * 0.7);
     }
+    if (effects) ocean.water(s, cam, hw, hh, dt, sea, fight);
     if (ghost) { g.save(); g.globalAlpha = 0.6 * Math.sin(Math.min(1, ghost.t / 7) * Math.PI); g.translate(ghost.x, ghost.y); g.scale(1.9, 1.9); A.boss(g, { x: 0, y: 0, dir: ghost.dir, st: 'drift' }, t * 0.6, true); g.restore(); }
 
     const ty0 = Math.max(0, Math.floor(Y0 / T) - 1), ty1 = Math.min(H - 1, Math.ceil(Y1 / T) + 6), tx0 = Math.max(0, Math.floor(X0 / T) - 1), tx1 = Math.min(W - 1, Math.ceil(X1 / T) + 1), lights = [];
@@ -472,6 +475,7 @@
     for (let cy = Math.floor(ty0 / CH); cy <= Math.floor(ty1 / CH); cy++) for (let cx = Math.floor(tx0 / CH); cx <= Math.floor(tx1 / CH); cx++)
       g.drawImage(chunk(cx, cy), cx * CH * T - PAD, cy * CH * T - PAD, CH * T + PAD * 2, CH * T + PAD * 2);
 
+    if (effects) ocean.terrain(s, cam, hw, hh, dt, K, mode === 'dive', sea);
     const gap = s.hole && !riding && s.p.y < s.hole.y + 40 ? s.hole : s.corpse && !riding && s.corpse.t < 90 && p.y < (S.LAIR + 1) * T ? { x: 30 * T, y: (S.LAIR - 0.4) * T } : null; // the way on
     if (gap) { lights.push([gap.x, gap.y, 190, 1], [gap.x, gap.y + 150, 150, 0.7]); if (Math.random() < dt * 5) bubble(gap.x, gap.y + 60, 1, 90); }
     if (s.corpse && s.corpse.t < 7 && !home) A.boss(g, s.corpse, t, true, see);
@@ -515,6 +519,7 @@
     for (const c of s.scenes) if (!home && c.y > Y0 - 160 && c.y < Y1 + 160) { A.scene(g, c, t); lights.push(c.kind === 'feast' ? [c.x, c.y, 190, 0.85] : [c.x, c.y - 30, 150, 0.9]); }
     for (const d of s.drops) { A.item(g, d.item, d.x, d.y, t); lights.push([d.x, d.y, 30, 0.7]); }
     for (const q of [...s.fish].sort((a, b) => (a.z || 0) - (b.z || 0))) if (q.x > X0 - 130 && q.x < X1 + 130 && q.y > Y0 - 130 && q.y < Y1 + 130) {
+      if (effects) ocean.glow(q, depth + sea / T);
       A.fish(g, q, t, s.t);
       if (q.kind === 'angler') lights.push([q.x + q.dir * 27, q.y - 21, 62, 0.9]); else if (q.kind === 'lantern') lights.push([q.x, q.y, 60, 0.8]); else if (q.kind === 'mimic' && q.st === 'hide') lights.push([q.x, q.y + 5, 34, 0.5]); else if (q.kind === 'shrimp') lights.push([q.x, q.y, 34, 0.6]); else if (q.kind === 'squid') lights.push([q.x, q.y, 46, 0.6]);
       const glow = S.FISH[q.kind].glow; if (glow && !(q.show < 0.5)) lights.push([q.x, q.y, glow * (q.st === 'wind' ? 1.5 : 1), 0.75]);
@@ -563,7 +568,11 @@
       dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, dark.width, dark.height); dg.fillStyle = A.night(D); dg.globalAlpha = gloom; dg.fillRect(0, 0, dark.width, dark.height);
       dg.globalCompositeOperation = 'destination-out'; dg.globalAlpha = 1;
       const hole = (x, y, r, a) => { const X = px(x), Y = py(y), R = r * k, q = dg.createRadialGradient(X, Y, 0, X, Y, R); q.addColorStop(0, `rgba(0,0,0,${a})`); q.addColorStop(0.45, `rgba(0,0,0,${a * 0.75})`); q.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = q; dg.fillRect(X - R, Y - R, R * 2, R * 2); };
-      const lit = s.light * (s.lair ? 1 - 0.5 * s.boss.dark : 1); hole(p.x, p.y, lit, 1); if (!(riding && riding.in)) hole(p.x + lx * lit * 0.55, p.y + ly * lit * 0.55, lit * 0.8, 0.8);
+      const lit = s.light * (s.lair ? 1 - 0.5 * s.boss.dark : 1); hole(p.x, p.y, lit, 1);
+      if (!(riding && riding.in)) {
+        if (effects) ocean.beam(s, dg, hole, aimA, lit, k, X0, Y0);
+        else hole(p.x + lx * lit * 0.55, p.y + ly * lit * 0.55, lit * 0.8, 0.8);
+      }
       for (const l of lights) hole(...l);
       g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(dark, 0, 0, dark.width * 4 * dpr, dark.height * 4 * dpr);
       g.setTransform(K, 0, 0, K, cv.width / 2 + (sx - cam.x) * K, cv.height / 2 + (sy - cam.y) * K);

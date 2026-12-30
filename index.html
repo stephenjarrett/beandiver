@@ -115,6 +115,7 @@ button.go:hover{background:#ff9c58}
 #pause h2,#ask h2{margin:0;font-size:44px}
 #pause button,#ask button{min-width:240px;padding:0 20px}
 #pause .quiet,#ask .quiet{background:var(--mid);color:var(--foam);min-height:50px;border-radius:16px;font-weight:800}
+@media(max-height:410px){#pause{gap:6px;padding:6px;overflow:auto;align-content:safe center}#pause h2{font-size:28px}#pause button.go,#pause button.quiet{min-height:44px}}
 @media(max-width:560px),(max-height:840px){#home.shop header{padding:0;height:calc(138px + var(--t));flex:none}#home.shop header *{display:none}}
 @media(max-width:700px){#gear{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 @media(min-width:900px){#gear{grid-template-columns:repeat(5,minmax(0,1fr))}#gear button{padding:10px 12px}}
@@ -182,12 +183,13 @@ button.go:hover{background:#ff9c58}
     <p class="keys" id="keys"></p>
   </section>
 </main>
-<div id="pause" hidden><h2>Paused</h2><button class="go" id="resume">Keep diving</button><button class="quiet" id="worth">What things are worth</button><button class="quiet" id="quit">Give up this dive (lose the bag)</button></div>
+<div id="pause" hidden><h2>Paused</h2><button class="go" id="resume">Keep diving</button><button class="quiet" id="effects" hidden>Effects</button><button class="quiet" id="worth">What things are worth</button><button class="quiet" id="quit">Give up this dive (lose the bag)</button></div>
 <div id="ask" role="dialog" aria-modal="true" aria-labelledby="askt" hidden><h2 id="askt" tabindex="-1">Diving bell</h2><div id="ways"></div></div>
 <div id="book" role="dialog" aria-modal="true" aria-labelledby="bookt" hidden><header><div><h2 id="bookt">Discoveries</h2><p id="found"></p></div><button id="shut">Close</button></header><div id="pages"></div></div>
 
 <script src="sim.js?v=2a79cef3"></script>
-<script src="art.js?v=2a79cef3"></script>
-<script src="game.js?v=2a79cef3"></script>
+<script src="ocean.js?v=1"></script>
+<script src="art.js?v=2a79cef4"></script>
+<script src="game.js?v=2a79cef4"></script>
 </body>
 </html>
