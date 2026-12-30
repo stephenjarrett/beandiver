@@ -480,8 +480,8 @@
   const collar = (col, x, top, low, front) => { const w = near() * (front ? 1 : -1), r = (low - top) / 2, y = (low + top) / 2; c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); for (let i = 0; i <= 8; i++) { const a = -1.571 + i * 0.3927; c.lineTo(x * D - w * Math.cos(a) * r * N, y + Math.sin(a) * r); } c.stroke(); };
   const front = (x, y, fn) => { if (N < 0.12) return; c.save(); c.translate(x * D, y); c.scale(N, 1); fn(); c.restore(); }; // only seen from the front
   function pet(ctx, q, t) {
-    c = ctx; D = Math.max(-1, Math.min(1, q.dir)); N = Math.sqrt(1 - D * D); c.save(); c.translate(q.x, q.y); const go = Math.min(1, Math.hypot(q.vx, q.vy) / 260), tip = q.kind === 'turtle' ? 0.22 : 0.5, big = 1.15 * (1 + 0.13 * ((q.lv || 1) - 1));
-    c.rotate(D * Math.max(-tip, Math.min(tip, Math.atan2(q.vy, Math.abs(q.vx) + 90)))); c.scale(big, big); ({ shark: pup, puff: ball, gulp: maw, gold: goldie, turtle: shelly }[q.kind] || squirt)(q, t, go); c.restore(); if (q.kind === 'turtle') cannon(q, big);
+    c = ctx; D = Math.max(-1, Math.min(1, q.dir)); N = Math.sqrt(1 - D * D); c.save(); c.translate(q.x, q.y); const go = Math.min(1, Math.hypot(q.vx, q.vy) / 260), big = sized(q);
+    c.rotate(tilt(q)); c.scale(big, big); ({ shark: pup, puff: ball, gulp: maw, gold: goldie, turtle: shelly }[q.kind] || squirt)(q, t, go); c.restore();
   }
   const BAND = lv => ['#e0453a', '#e0453a', '#7a4fe0', '#ffc02e'][lv || 1];
   function ball(q, t, go) { // a baby puffer: all cheeks, until it isn't
@@ -515,7 +515,8 @@
     poly('#1f7a72', -14, 4, -12, -5, -5, -11.5, 5, -11.5, 12, -5, 14, 4); poly('#36a596', -14, 4, -12, -5, -5, -11.5, 0, -4, 0, 4); front(4, 0, () => { poly('#36a596', -12, 4, -10, -5, -4, -11, 4, -11, 10, -5, 12, 4); poly('#5fcfb8', -4, -11, 4, -11, 5, -4, -5, -4); poly('#2b8f84', 5, -4, 4, -11, 10, -5, 12, 4, 7, 4); });
     flank(() => { poly('#1f7a72', -17, 4, -14, -5, -7, -11, 3, -12, 10, -7, 14, 4); poly('#36a596', -17, 4, -14, -5, -7, -11, -4, -3, -8, 4); poly('#5fcfb8', -7, -11, 3, -12, 5, -4, -4, -3); poly('#2b8f84', 3, -12, 10, -7, 5, -4); poly('#8be8d0', -7, -11, 3, -12, 0, -9.6, -5, -9); });
     { const l = Math.max(14, 18 * Math.abs(D)), r = 14.5; poly('#164f4c', D < 0 ? -r : -l, 3, D < 0 ? l : r, 3, (D < 0 ? l : r) - 2, 6, (D < 0 ? -r : -l) + 2, 6); }
-    { const w = near(), at = (x, a) => [x * D - w * Math.sin(a) * 13 * N, -12.6 + 19.2 * (1 - Math.cos(a)) / 2]; const L = []; for (let i = 0; i <= 6; i++) L.push(at(-4.6, i * 0.5236)); for (let i = 6; i >= 0; i--) L.push(at(-0.4, i * 0.5236)); poly('#3a2a20', ...L.flat()); const [x, y] = at(-2.2, 2.2); poly('#ffd042', x - 2, y - 2.4, x + 2, y - 2.4, x + 2, y + 1.8, x - 2, y + 1.8); } // the strap and its buckle
+    cannon(q);
+    { const w = near(), top = guns(q.lv || 1).at(-1) - 2.9, at = (x, a) => [x * D - w * Math.sin(a) * 13 * N, top + (6.6 - top) * (1 - Math.cos(a)) / 2]; const L = []; for (let i = 0; i <= 6; i++) L.push(at(-4.6, i * 0.5236)); for (let i = 6; i >= 0; i--) L.push(at(-0.4, i * 0.5236)); poly('#3a2a20', ...L.flat()); const [x, y] = at(-2.2, 2.2); poly('#ffd042', x - 2, y - 2.4, x + 2, y - 2.4, x + 2, y + 1.8, x - 2, y + 1.8); } // the strap goes right over the laser, and its buckle
     flip(near());
     // the head: a neck out of the shell, a round skull with a few big scales, and a little hooked beak
     lump('#4fae70', '#d9cf98', 5, 4.8, 12.5, -0.6); flank(() => { poly('#4fae70', 8, -5.4, 13, -6.4, 17, -6, 17, 0, 8, 0); poly('#d9cf98', 8, 0, 17, 0, 16, 4, 8, 4.6); });
@@ -531,18 +532,21 @@
     front(20, 0, () => { poly('#8fe3a4', -4.6, -6.6, -2, -8.7, 2, -8.7, 4.6, -6.6, 0, -5); poly('#3f9a63', -1.5, -8, 1.5, -8, 2, -6.2, 0, -5.4, -2, -6.2); poly('#d8bf7c', -2.6, -2.4, 0, -4, 2.6, -2.4, 2, 0.2, 0, 2.2, -2, 0.2); poly('#efdca2', -2.6, -2.4, 0, -4, 0, 2.2, -2, 0.2); });
     eyes(20.4, -3.6, 4.2, 3.2, 2.3, (X, g, m) => { const k = (D + g * N * 1.3) * 0.8; poly('#4fae70', X - 3.7 * m, -6.4 - k, X + 3.5 * m, -6.4 + k, X + 3.5 * m, -4.8 + k, X - 3.7 * m, -5 - k * 0.7); }); // heavy lids, and a very serious look
   }
-  function cannon(q, big) { // it swivels, so it is drawn the right way round whichever way the turtle is swimming
-    const a = q.aim === undefined ? (q.dir < 0 ? Math.PI : 0) : q.aim, k = q.charge || 0, n = (q.lv || 1) > 1 ? 2 : 1, mega = (q.lv || 1) > 2;
-    c.save(); c.translate(q.x - 2.5 * q.dir * big, q.y - 14 * big); c.scale(big, big); poly('#2b333b', -5, 3, -3, -2, 3, -2, 5, 3); c.rotate(a); if (Math.cos(a) < 0) c.scale(1, -1);
-    for (let i = 0; i < n; i++) { const y = n > 1 ? (i ? 2.2 : -3) : 0; poly('#d5dee4', -6, y - 2.6, 9, y - 2, 9, y + 2, -6, y + 2.6); poly('#8c9aa5', -6, y + 0.4, 9, y + 0.4, 9, y + 2, -6, y + 2.6); poly('#e2483d', 3, y - 2.4, 5.4, y - 2.3, 5.4, y + 2.3, 3, y + 2.4); poly('#2b333b', 9, y - 2.8, 12, y - 2.8, 12, y + 2.8, 9, y + 2.8); dot('#9dff7a', 12, y, 1.5 + k * 1.8); }
-    if (mega) { poly('#ffc02e', -8, -5, -4, -6, -4, 6, -8, 5); poly('#fff2b0', -8, -5, -4, -6, -5, -1); }
-    if (k > 0) { c.globalAlpha = 0.35 * k; dot('#9dff7a', 12, 0, 5 + k * 5); c.globalAlpha = 1; } c.restore();
+  // The laser is strapped to the shell and never swivels: to aim it, the whole turtle turns and tilts. Barrels, bottom one first:
+  const guns = lv => lv > 1 ? [-13.8, -18] : [-14.2], sized = q => q.kind === 'turtle' ? 0.86 * (1 + 0.07 * ((q.lv || 1) - 1)) : 1.15 * (1 + 0.13 * ((q.lv || 1) - 1));
+  const tilt = q => { const v = Math.atan2(q.vy, Math.abs(q.vx) + 90), tip = q.kind === 'turtle' ? 0.22 : 0.5; return D * (q.pitch !== undefined ? q.pitch : Math.max(-tip, Math.min(tip, v))); };
+  function cannon(q) {
+    const lv = q.lv || 1, k = q.charge || 0, X = x => x * D, end = (col, x, y, r) => { c.fillStyle = col; c.beginPath(); c.ellipse(X(x), y, Math.max(0.01, r * N), r, 0, 0, 6.3); c.fill(); };
+    const tube = (hi, lo, x0, x1, y, r) => { end(lo, x0, y, r); end(lo, x1, y, r); poly(hi, X(x0), y - r, X(x1), y - r, X(x1), y + r, X(x0), y + r); poly(lo, X(x0), y + r * 0.2, X(x1), y + r * 0.2, X(x1), y + r, X(x0), y + r); };
+    poly('#2b333b', X(-9) - 3 * N, -10.5, X(-8) - 3 * N, -12.6, X(5) + 3 * N, -12.6, X(6) + 3 * N, -10.5); // the plate it sits on
+    for (const y of guns(lv)) { tube('#d5dee4', '#8c9aa5', -10, 6, y, 2.1); if (lv > 2) tube('#fff2b0', '#ffc02e', -12, -8.6, y, 2.5); tube('#ff6a58', '#c93a30', 2.4, 4.4, y, 2.3); tube('#3c4650', '#2b333b', 6, 8.6, y, 2.4); end('#1b2127', 8.6, y, 2.4); dot('#9dff7a', X(8.8), y, 1.3 + k * 1.5); }
+    if (k > 0) { c.globalAlpha = 0.35 * k; dot('#9dff7a', X(8.8), guns(lv).reduce((a, b) => a + b) / guns(lv).length, 4 + k * 5); c.globalAlpha = 1; }
   }
-  const muzzleOf = q => { const big = 1.15 * (1 + 0.13 * ((q.lv || 1) - 1)), a = q.aim || 0; return [q.x - 2.5 * q.dir * big + Math.cos(a) * 12 * big, q.y - 14 * big + Math.sin(a) * 12 * big]; };
+  const muzzleOf = (q, k) => { D = Math.max(-1, Math.min(1, q.dir)); const big = sized(q), g = guns(q.lv || 1), a = tilt(q), x = 8.6 * D * big, y = (k === undefined ? g.reduce((m, n) => m + n) / g.length : g[k % g.length]) * big; return [q.x + x * Math.cos(a) - y * Math.sin(a), q.y + x * Math.sin(a) + y * Math.cos(a)]; };
   function beams(ctx, q, t) {
-    c = ctx; const [mx, my] = muzzleOf(q);
+    c = ctx;
     for (const z of q.beams || []) {
-      const life = z.big ? 0.42 : 0.2, u = Math.max(0, 1 - z.t / life), w = (z.big ? 26 : 5) * u, y0 = my + (z.k ? 4 : 0); c.save(); c.lineCap = 'round';
+      const life = z.big ? 0.42 : 0.2, u = Math.max(0, 1 - z.t / life), w = (z.big ? 26 : 5) * u, [mx, y0] = muzzleOf(q, z.big ? undefined : z.k); c.save(); c.lineCap = 'round';
       for (const [col, k, a] of [['#4dff5e', 2.1, 0.25], ['#8dff6a', 1, 0.95], ['#ffffff', 0.4, 1]]) { c.globalAlpha = a * Math.min(1, u * 2.5); c.strokeStyle = col; c.lineWidth = Math.max(0.5, w * k); c.beginPath(); c.moveTo(mx, y0); c.lineTo(z.x1, z.y1); c.stroke(); }
       c.globalAlpha = u; for (let i = 0; i < 6; i++) { const a = i * 1.047 + z.x1, l = (z.big ? 30 : 14) * (1.2 - u * 0.6); poly('#d8ffb0', z.x1 + Math.cos(a - 0.2) * 4, z.y1 + Math.sin(a - 0.2) * 4, z.x1 + Math.cos(a) * l, z.y1 + Math.sin(a) * l, z.x1 + Math.cos(a + 0.2) * 4, z.y1 + Math.sin(a + 0.2) * 4); } c.restore();
     }

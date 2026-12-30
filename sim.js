@@ -492,7 +492,7 @@
       { cost: 8000, name: 'Hungry Gulper', about: 'Swallows twice as many at a time' },
       { cost: 14000, name: 'Greedy Gulper', about: 'Burps at whatever you’re fighting, hard' }] },
     turtle: { name: 'Laser turtle', cost: 30000, about: 'Circles you and lasers whatever you fight, or whatever hunts you', more: [
-      { cost: 25000, name: 'Twin laser turtle', about: 'A second laser: hits two at once, or one twice' },
+      { cost: 25000, name: 'Twin laser turtle', about: 'A second laser: hits two in a row, or one twice' },
       { cost: 50000, name: 'Mega laser turtle', about: 'Every fourth shot is a huge beam that goes through everything' }] },
   };
   PETS.gold = { name: 'Little Goldie', prize: true, about: 'Leads you to golden fish and hidden things, and twice as many golden fish turn up', more: [] }; // never for sale
@@ -2602,11 +2602,14 @@
       q.look = 0.1; const after = s.fish.filter(f => f !== s.foe && FISH[f.kind].hunt && (f.st === 'chase' || f.st === 'wind' || f.st === 'lunge') && ok(f)).sort((a, b) => far(a, p) - far(b, p));
       q.marks = (ok(s.foe) ? [s.foe] : []).concat(after).slice(0, 2); q.prey = q.marks[0] || null;
     }
-    const soft = softest(s, q), mark = q.prey && ok(q.prey) ? q.prey : soft && far(soft, q) < LASER.range * 1.25 && sees(s, q, soft) ? soft : null, boss = mark && mark === soft;
-    const want = mark ? Math.atan2(mark.y - q.y, mark.x - q.x) : q.vx < 0 ? Math.PI : 0, turn = Math.atan2(Math.sin(want - (q.aim || 0)), Math.cos(want - (q.aim || 0))); q.aim = (q.aim || 0) + turn * Math.min(1, 12 * dt);
-    if (!mark) { q.bite = Math.max(q.bite, 0.35); return; }
-    q.charge = Math.max(0, 1 - Math.max(0, q.bite) / 0.35); if (q.bite > 0) return;
-    q.bite = LASER.every; q.shots = (q.shots || 0) + 1; const big = q.lv > 2 && q.shots % 4 === 0, power = Math.max(6, Math.round(s.knife * LASER.power * (big ? LASER.big : 1)));
+    const soft = softest(s, q), mark = q.then && ok(q.then) ? q.then : q.prey && ok(q.prey) ? q.prey : soft && far(soft, q) < LASER.range * 1.25 && sees(s, q, soft) ? soft : null, boss = mark && mark === soft;
+    // The laser is strapped on, so aiming it means turning and tilting the whole turtle until its nose points there.
+    if (q.pitch === undefined) q.pitch = 0; q.face = 0; let want = Math.max(-0.22, Math.min(0.22, Math.atan2(q.vy, Math.abs(q.vx) + 90)));
+    if (mark) { const dx = mark.x - q.x, d = far(mark, q) || 1, now = Math.sign(q.dir) || 1; q.face = dx * now < -0.25 * d ? -now : now; want = Math.atan2(mark.y - q.y, dx * q.face) + Math.asin(Math.min(0.5, 12 / d)); }
+    q.pitch += (want - q.pitch) * Math.min(1, (mark ? 16 : 6) * dt);
+    if (!mark) { q.then = null; q.second = false; q.bite = Math.max(q.bite, 0.35); return; }
+    q.charge = Math.max(0, 1 - Math.max(0, q.bite) / 0.35); if (q.bite > 0 || Math.abs(want - q.pitch) > 0.2 || q.dir * q.face < 0.85) return;
+    const again = q.second; q.second = false; q.then = null; if (!again) q.shots = (q.shots || 0) + 1; q.bite = again ? LASER.every - 0.3 : LASER.every; const big = !again && q.lv > 2 && q.shots % 4 === 0, power = Math.max(6, Math.round(s.knife * LASER.power * (big ? LASER.big : 1)));
     const burn = (f, amount) => {
       const F = FISH[f.kind], tough = F.mini !== undefined && f.st !== 'rest', shell = F.armour && f.st !== 'rest' && (q.x - f.x) * f.dir > 0; amount = Math.ceil(amount * (f.st === 'daze' ? 2 : tough ? (F.deep ? 0.12 : 0.3) : shell ? 0.5 : 1));
       f.hp -= amount; f.flash = 0.12; if (f.sc) alarm(s, f.sc, q.x, q.y); s.events.push({ e: 'hit', x: f.x, y: f.y, amount, pet: true }); if (f.hp <= 0) slay(s, f);
@@ -2617,9 +2620,9 @@
       const d = far(mark, q) || 1, ux = (mark.x - q.x) / d, uy = (mark.y - q.y) / d; let l = d; while (l < LASER.range * 1.3 && !solidAt(s, q.x + ux * l, q.y + uy * l)) l += 12;
       beam({ x: q.x + ux * l, y: q.y + uy * l }, 0); if (boss) sear(mark, power);
       for (const f of s.fish.slice()) { const m = (f.x - q.x) * ux + (f.y - q.y) * uy; if (m > 0 && m < l && Math.abs((f.x - q.x) * uy - (f.y - q.y) * ux) < LASER.wide + FISH[f.kind].r * 0.6 && (f === mark || ok(f) && !FISH[f.kind].gold)) burn(f, power); }
-    } else for (let k = 0; k < (q.lv > 1 ? 2 : 1); k++) {
-      const other = k && !boss && q.marks && q.marks.find(f => f !== mark && ok(f)), m = other || mark; if (!boss && m.hp <= 0) break;
-      beam(m, k); boss ? sear(m, power) : burn(m, power);
+    } else {
+      beam(mark, again ? 1 : 0); boss ? sear(mark, power) : burn(mark, power);
+      if (q.lv > 1 && !again) { q.second = true; q.bite = 0.3; q.then = boss ? null : q.marks && q.marks.find(f => f !== mark && ok(f)) || mark; } // then the other barrel, at somebody else if there is anybody
     }
     s.fish = s.fish.filter(f => f.hp > 0);
   }
@@ -2710,7 +2713,7 @@
     }
     const dx = goal.x - q.x, dy = goal.y - q.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, 5.5 * dt), v = Math.min(sp, d * 9);
     q.vx += (dx / d * v - q.vx) * k; q.vy += (dy / d * v - q.vy) * k; q.x += q.vx * dt; q.y = Math.max(6, q.y + q.vy * dt);
-    const face = q.kind === 'turtle' ? (Math.abs(q.vx) > 30 ? q.vx : q.dir) : q.st === 'heel' && Math.abs(q.vx) < 40 ? (q.spot ? q.spot.x - q.x : p.ax) : q.vx; q.dir += (Math.sign(face || 1) - q.dir) * Math.min(1, 7 * dt);
+    const face = q.kind === 'turtle' ? q.face || (Math.abs(q.vx) > 30 ? q.vx : q.dir) : q.st === 'heel' && Math.abs(q.vx) < 40 ? (q.spot ? q.spot.x - q.x : p.ax) : q.vx; q.dir += (Math.sign(face || 1) - q.dir) * Math.min(1, (q.face ? 11 : 7) * dt);
     q.glow += ((q.spot ? 1 : 0) - q.glow) * Math.min(1, 3 * dt);
   }
 
