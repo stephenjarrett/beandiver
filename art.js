@@ -716,7 +716,7 @@
   const MESH = ['', '#e9dcb8', '#7fe0c0', '#ffc46a', '#c9a2ff'];
   // The net in the water: a web with a weighted rim that opens as it flies, then draws shut round the catch.
   function net(ctx, h, px, py, t) {
-    c = ctx; const R = 16 + (S.GEAR.net.wide[h.net] - 16) * h.open, a = h.back ? Math.atan2(h.y - py, h.x - px) : Math.atan2(h.dy, h.dx), n = 10, col = FIT.silk ? '#ffd65c' : MESH[h.net], shut = h.back ? 1 : 0;
+    c = ctx; const R = 16 + (S.GEAR.net.wide[h.net] - 16) * h.open, a = h.back ? Math.atan2(h.y - py, h.x - px) : Math.atan2(h.dy, h.dx), n = 10, col = FIT.silk ? '#ffd65c' : MESH[Math.min(4, h.net)], shut = h.back ? 1 : 0;
     const tail = h.back ? R * 1.05 : R * 0.95, bx = h.x - Math.cos(a) * tail, by = h.y - Math.sin(a) * tail, d = Math.hypot(bx - px, by - py);
     c.strokeStyle = '#e9f4f7'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo((px + bx) / 2, (py + by) / 2 + d * (h.back ? 0.03 : 0.1), bx, by); c.stroke();
     c.save(); c.translate(h.x, h.y); c.rotate(a);

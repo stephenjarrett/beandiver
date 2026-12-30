@@ -223,7 +223,8 @@
     // Reaches what the knife cannot, but one slow shot at a time and it never mines.
     harpoon: { more: 28, name: 'Harpoon', levels: [0, 30, 45, 65, 95], range: [0, 230, 270, 310, 350], reload: [1.75, 1.75, 1.6, 1.45, 1.3], cost: [150, 500, 1300, 2600] },
     // For crowds of little fish: whoever fits is caught alive, up to this many. Anything bigger is only scratched.
-    net: { name: 'Net gun', levels: [0, 6, 9, 13, 18], size: [0, 12, 14, 15, 16], wide: [0, 60, 68, 76, 84], range: [0, 210, 235, 260, 285], nick: [0, 5, 8, 11, 14], seat: 0.5, cost: [400, 1200, 2800, 5500] },
+    // Level 4 already holds the biggest school there is, so past that it is about what the catch is worth (gain).
+    net: { more: 2, extra: 5, name: 'Net gun', levels: [0, 6, 9, 13, 18], size: [0, 12, 14, 15, 16, 16, 16, 16, 16, 16], wide: [0, 60, 68, 76, 84, 88, 92, 96, 100, 104], range: [0, 210, 235, 260, 285, 295, 305, 315, 325, 335], nick: [0, 5, 8, 11, 14, 16, 18, 20, 22, 24], gain: [0, 0, 0, 0, 0, 0.1, 0.2, 0.3, 0.4, 0.5], seat: 0.5, cost: [400, 1200, 2800, 5500] },
   };
 
   // Beating the Gulper unlocks upgrades past the end of each list, as long as you can pay
@@ -1082,7 +1083,7 @@
     p.vx -= p.ax * 90; p.vy -= p.ay * 90; s.events.push({ e: 'cast', x: p.x, y: p.y });
   }
   function stepNet(s, dt) {
-    const h = s.shot, p = s.p, G = GEAR.net, wide = G.wide[h.net], most = G.levels[h.net] + (s.kit.winch > 1 ? 6 : 0), quick = s.kit.winch ? 2 : 1;
+    const h = s.shot, p = s.p, G = GEAR.net, wide = G.wide[h.net], most = level('net', h.net) + (s.kit.winch > 1 ? 6 : 0), quick = s.kit.winch ? 2 : 1;
     h.t += dt;
     if (h.back) { // drawn shut and hauled in, slower the fuller it is
       const dx = p.x - h.x, dy = p.y - h.y, d = Math.hypot(dx, dy) || 1, kg = h.got.reduce((n, q) => n + q.item.kg, 0) + (h.fry || []).length;
@@ -1099,7 +1100,7 @@
         if (!fits(f.kind, h.net)) { h.hit.push(f); strike(s, f, G.nick[h.net], true); if (s.kit.snare && still(f, 3)) { f.tied = 3; s.events.push({ e: 'tied', x: f.x, y: f.y }); } continue; }
         if (h.got.length >= most) { h.back = true; break; }
         if (sparking(s, f)) { h.hit.push(f); strike(s, f, 1, true); continue; }
-        const F = FISH[f.kind], q = { x: f.x, y: f.y, item: { name: F.name, value: Math.round(F.value * (f.worth || 1) * s.mul.value * (s.kit.silk ? 1.25 : 1)), kg: s.kit.silk > 1 ? F.kg / 2 : F.kg, kind: f.kind }, t: 0, netted: true };
+        const F = FISH[f.kind], q = { x: f.x, y: f.y, item: { name: F.name, value: Math.round(F.value * (f.worth || 1) * s.mul.value * (1 + G.gain[h.net] + (s.kit.silk ? 0.25 : 0))), kg: s.kit.silk > 1 ? F.kg / 2 : F.kg, kind: f.kind }, t: 0, netted: true };
         f.hp = 0; h.got.push(q); s.drops.push(q); s.events.push({ e: 'snag', x: f.x, y: f.y, n: h.got.length }); if (f.sc && !h.near.includes(f.sc)) h.near.push(f.sc);
       }
       for (const f of s.fish) if (f.wisps) { // pretend widows cannot burst in a net
@@ -2191,7 +2192,7 @@
   // somewhere you can reach if you are good: it is the giant's eye, it rides the edge of the gap, it runs with the ring.
   // The net takes a bite out of any shape, but for a while after they see the next one coming. A daze makes them
   // forget that too, and they bunch up worse than ever.
-  const SWARM = { hp: 1.1, n: 180, thick: 145, tough: 460, daze: 4, catch: [0, 5, 7, 9, 11], wary: 6, gap: 80, marks: [120, 60], few: 5 };
+  const SWARM = { hp: 1.1, n: 180, thick: 145, tough: 460, daze: 4, catch: [0, 5, 7, 9, 11, 12, 13, 14, 15, 16], wary: 6, gap: 80, marks: [120, 60], few: 5 };
   // Points inside a fish, spread so that the first few already make the whole shape. Facing right; 1 is half its body.
   const GIANT = (() => {
     const out = [], van = (i, b) => { let f = 1, q = 0; while (i) { f /= b; q += f * (i % b); i = Math.floor(i / b); } return q; };

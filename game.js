@@ -643,7 +643,7 @@
     light: v => `${Math.round(v / 1.2)}% glow`, suit: (v, i) => `Safe to ${m(v).toLocaleString()}m` + (i ? `, +${S.suitHp(i) - 100} health` : ''),
     health: v => `${S.suitHp(save.gear.suit) + v} health`,
     harpoon: (v, i) => v ? `${v} damage, reaches ${m(S.GEAR.harpoon.range[Math.min(4, i)] / T)}m, reloads in ${+S.reloads(i).toFixed(2)}s` : 'Grabs loot, clams and small fish from afar',
-    net: (v, i) => v ? `Holds ${v}, ${['', 'for small fish', 'strong enough for Sardines', 'strong enough for Blinkfish', 'strong enough for Glimmerfins'][i]}` : 'Scoops up whole schools of little fish',
+    net: (v, i) => i > 4 ? `Holds ${v}, wider and longer, and netted fish sell for ${Math.round(S.GEAR.net.gain[i] * 100)}% more` : v ? `Holds ${v}, ${['', 'for small fish', 'strong enough for Sardines', 'strong enough for Blinkfish', 'strong enough for Glimmerfins'][i]}` : 'Scoops up whole schools of little fish',
     trident: v => v ? `+${v} damage to fish, shoves them off` : 'Fights big fish up close',
   };
   const RIGS = ['Stubby bottle', 'Full tank', 'Twin tanks', 'Triple steel', 'Deep rig'];
