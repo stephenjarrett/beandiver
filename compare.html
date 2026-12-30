@@ -4,6 +4,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Deep Bean • Ocean effects comparison</title>
+<link rel="icon" href="icon.png">
 <link rel="stylesheet" href="fonts.css">
 <style>
 *{box-sizing:border-box}body{background:#041623;color:#e5fbfa;margin:0 auto;padding:clamp(16px,4vw,60px);max-width:1840px;font:600 17px/1.45 Nunito,system-ui}
@@ -27,9 +28,8 @@ h1,h2{font:400 clamp(36px,5vw,72px)/1.04 "Lilita One",system-ui;margin:40px 0 10
 <p>Silent canvas recordings of the same steering input. The regular HUD is a separate layer. Preview progress stays in this browser, separate from beandiver.com.</p>
 <script>
 const scenes=document.getElementById('scenes');
-for(const [key,title] of Object.entries({'1280-shallow':'Sunny shallows','1280-surface':'Surface','1280-deep':'The Maw','1280-cave':'Kelp dusk','1280-menu':'Main menu','1280-reef-5':'The Ember Trench','1280-reef-7':'The Crystal Deep','1280-boss-0':'The Old Gulper','1280-boss-4':'The Ringworm','1280-boss-5':'Cinderjaw','1280-boss-6':'Gravebelly','1280-boss-7':'Livewire','1280-boss-8':'The Thousand Teeth','1280-boss-100':'The Kraken','390-shallow':'Phone · portrait','844-cave':'Phone · landscape','1024-boss-5':'Reduced motion · Cinderjaw'}))scenes.add(new Option(title,key));
+for(const [key,title] of Object.entries({'1280-shallow':'Sunny shallows','1280-surface':'Surface','1280-deep':'The Maw','1280-cave':'Kelp dusk','1280-menu':'Main menu','1280-reef-5':'The Ember Trench','1280-reef-7':'The Crystal Deep','1280-boss-0':'The Old Gulper','1280-boss-4':'The Ringworm','1280-boss-5':'Cinderjaw','1280-boss-6':'Gravebelly','1280-boss-7':'Livewire','1280-boss-8':'The Thousand Teeth','1280-boss-100':'The Kraken','1280-guard-pincher':'Old Pincher','1280-guard-zap':'Madame Zap','1280-guard-tom':'Long Tom','1280-warden-4':'Big Bertha','1280-warden-5':'Old Kettle','1280-warden-6':'The Pale Widow','1280-warden-7':'Sir Shard','1280-warden-8':'Mother Thorn','390-menu':'Phone · menu','390-deep':'Phone · deep','844-menu':'Landscape · menu','1024-shallow':'Reduced motion · shallows','390-shallow':'Phone · portrait','844-cave':'Phone · landscape','1024-boss-5':'Reduced motion · Cinderjaw'}))scenes.add(new Option(title,key));
 function show(){for(const side of ['before','after']){let img=document.getElementById(side);img.parentElement.href=img.src=side+'/'+scenes.value+'.jpg';img.alt=side+' · '+scenes.selectedOptions[0].text}}
 scenes.onchange=show;show();
 </script>
 </html>
-
