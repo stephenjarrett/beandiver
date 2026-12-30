@@ -45,6 +45,13 @@ function show(){
   }
 }
 if(location.hash==='#pixi')pair.value='gpu';
-pair.onchange=scenes.onchange=show;show();
+const selectedScene = new URLSearchParams(location.search).get('scene');
+if ([...scenes.options].some(option => option.value === selectedScene)) scenes.value = selectedScene;
+else if (pair.value === 'gpu') scenes.value = '1280-menu';
+pair.onchange=scenes.onchange=()=>{
+  show();
+  if (location.protocol !== 'file:') history.replaceState(null, '', '?scene=' + scenes.value + (pair.value === 'gpu' ? '#pixi' : ''));
+};
+show();
 </script>
 </html>

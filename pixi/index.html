@@ -147,6 +147,12 @@ button.go:hover{background:#ff9c58}
 @media(max-width:700px){#arms{grid-template-columns:minmax(0,1fr)}#armn small{display:block;margin:2px 0 0}}
 @media(max-width:560px){.arm ul{padding-left:26px}.arm li:before,.arm li:after{left:-13px}.arm li:before{width:13px}.arm canvas{width:60px;height:38px}.arm button,.arm .in{padding:8px 11px 8px 6px}.arm .hone{padding-left:76px}}
 @media(max-height:440px){#pause {gap:5px;padding:4px;align-content:safe center;overflow-y:auto}#pause h2{font-size:24px}#pause button.go,#pause button.quiet{min-height:42px}}
+@media(max-height:480px) and (min-width:561px){
+  #home:not(.shop) .dock{display:grid;grid-template-columns:minmax(144px,26%) 1fr;column-gap:16px;row-gap:6px;align-items:center;padding-block:12px calc(12px + var(--b))}
+  #home:not(.shop) .act{grid-row:1/3;position:static}
+  #home:not(.shop) .keys{margin:0;font-size:13px}
+  #home header p{font-size:15px;margin-top:4px}
+}
 </style>
 </head>
 <body>
@@ -186,7 +192,7 @@ button.go:hover{background:#ff9c58}
 <script src="../ocean.js?v=2"></script>
 <script src="../art.js?v=2a79cef4"></script>
 <script src="pixi.min.js"></script>
-<script src="water.js"></script>
+<script src="water.js?v=3"></script>
 <script src="../game.js?v=2a79cef4"></script>
 </body>
 </html>

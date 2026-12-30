@@ -19,6 +19,7 @@
     uniform vec4 uFlow; // diver velocity and nearest active vent
     uniform vec3 uGrid;
     uniform vec3 uLamp;
+    uniform float uEntry;
     float rock(vec2 p) {
       return texture(uRock, p / (uGrid.xy * uGrid.z)).r;
     }
@@ -46,8 +47,23 @@
       offset.x += sin(.27*depth+2.8*t+drift) * (2.8*steam + 2.6*surf);
       offset.y += sin(p.x*.071 + t*2.1) * surf * 1.8;
       offset += normalize(delta+vec2(.01)) * sin(length(delta)*.33-t*8.)*wake*1.8;
+      // Expanding fronts at the entry point, anchored to the boat as the camera follows the diver.
+      float foam = 0.;
+      if (uEntry >= 0. && uEntry < 1.65 && depth < 300.) {
+        vec2 fromBoat = vec2(p.x - uGrid.x*uGrid.z*.5,depth*1.38);
+        float radius = length(fromBoat);
+        float d = radius - 185.*uEntry + 32.*uEntry*uEntry + drift*2.;
+        float wave = exp(-abs(d)*.13) + .52*exp(-abs(d+18.)*.19);
+        foam = wave * (1.-smoothstep(.1,1.65,uEntry));
+        offset += fromBoat/max(radius,1.) * foam * 7.;
+      }
       vec3 rgb = texture(uSea,clamp(uv + offset/uView.zw,0.,1.)).rgb;
       if (depth < 1700.) {
+        rgb += vec3(.44,.76,.8) * foam * (.45+.29*drift);
+        // Broken path of sunlight across the waves, aligned with the polygonal sun.
+        float shimmer = (uv.x - .9) * uView.z + 19.*sin(depth*.74+t*2.6) + drift*12.;
+        float sparkle = pow(max(0.,sin(.57*depth+1.9*t+sin(.11*p.x-t))),8.);
+        rgb += vec3(1.,.82,.44)*sparkle*exp(-.024*abs(shimmer)-.022*abs(depth))*.74;
         float shaft = p.x + depth*(.31 + .013*sin(.32*t)) + drift*4.;
         float bands = .49+.23*sin(shaft*.026 + .47*t) + .18*cos(shaft*.084 - .67*t) + .10*sin(shaft*.191 + drift);
         float path = 1.;
@@ -82,14 +98,69 @@
       finalColor = vec4(rgb,1.);
     }`;
 
+  // A distant whale shark and its escorts, drawn before the sun shafts and terrain.
+  // The tail sweep travels down the narrowing body. Phase offsets lag towards the tips.
+  function passage(g, cam, hw, hh, t, centre) {
+    const y = 70 + Math.max(0,cam.y) * .49 + 6 * Math.sin(t * .57);
+    const span = Math.max(hw, 420), distance = span * 2 + 510;
+    const start = Math.min(240, hw * .53);
+    const x = cam.x + (centre - cam.x) * .5 + (t * 54 + distance / 2 - start) % distance - distance / 2;
+    if (Math.abs(cam.y - y) > hh + 84 || Math.abs(cam.x - x) > hw + 230) return;
+    const beat = t * 1.95, stroke = Math.sin(beat), tip = Math.sin(beat - .78);
+    const tail = -126 + 14 * stroke, lift = 3 + 8 * stroke;
+    g.save(); g.translate(x,y); g.rotate(.044 * Math.cos(t * .57));
+    const size = Math.min(1.04, .53 + hw / 900, hh / 250);
+    g.scale(size,size);
+    // Keep the palette close to the water so the silhouette reads as distant.
+    const ink = '#207f97', blue = '#258ca2', shade = '#176d87', pale = '#65bfc1';
+    const poly = Art.poly;
+    Art.use(g);
+    g.globalAlpha = .72;
+    poly(ink, tail+8,lift, tail-9,lift-6, tail-39+tip*11,lift-55, tail-36,lift-18, tail-22,lift, tail-42+tip*8,lift+33, tail-13,lift+14);
+    poly(shade, tail-22,lift, tail-42+tip*8,lift+33, tail-13,lift+14, tail+5,lift);
+    poly(blue, tail-9,lift-6, tail-39+tip*11,lift-55, tail-25,lift-15);
+    poly(ink, -49,-12, -42,-21, -38,-49+stroke*2, -26,-41, -6,-16);
+    poly(blue, -42,-21, -38,-49+stroke*2, -30,-28, -6,-16);
+    poly(ink, -98,lift-3, -91,lift-19, -76,lift-6);
+    poly(ink, -84,8, -101,21, -96,8);
+    poly(ink, tail-7,lift-4, -57,-13, 1,-25, 61,-24, 93,-16, 110,-5, 106,8, 74,20, 16,24, -36,15, -83,8+lift*.45, tail-7,lift+5);
+    poly(blue, tail-6,lift-3, -57,-13, 1,-25, 61,-24, 93,-16, 110,-5, 58,-12, -8,-12);
+    poly(shade, -78,0, -20,-7, 53,-5, 106,5, 38,17, -16,12);
+    poly(pale, -61,7, 22,13, 82,12, 108,3, 106,8, 74,20, 16,24);
+    poly(blue, -60,10, -76,27, -44,14);
+    const fin = 12 * Math.sin(beat*.71 - .6);
+    poly(ink, 14,6, -26,28+fin*.5, -49,52+fin, -19,44+fin, 33,12);
+    poly(shade, 14,6, -26,28+fin*.5, -49,52+fin, -7,27+fin*.6);
+    g.fillStyle = '#b5faf0'; g.globalAlpha = .48; g.beginPath();
+    for (let i = 0; i < 18; i++) {
+      const X = 83 - i * 9, radius = 1.55 - i * .037;
+      for (let j = 0; j < (i > 13 ? 2 : 3); j++) {
+        const Y = (j * 8 - 14 + Math.sin(i*.51 + j)*2) * (i > 10 ? .66 : 1) + (i > 10 ? lift*.33 : 0);
+        const px = X + j * 2;
+        g.moveTo(px + radius,Y); g.arc(px,Y,radius,0,7);
+      }
+    }
+    g.fill();
+    g.globalAlpha = .65; g.fillStyle = shade;
+    for (let i=0;i<4;i++) g.fillRect(35+i*4,-4+i,1.5,11-i);
+    g.beginPath(); g.arc(97,-4,2.3,0,7); g.fill();
+    // The smaller fish match its pace with a quicker tail beat.
+    for (let i = 0; i < 6; i++) {
+      const X = -87 + i*22 + Math.sin(t*1.42+i)*6, Y = 32 + i%2*9 + Math.cos(t*1.7+i)*4 + (i>1 ? 18 : 0);
+      const w = Math.sin(t*10+i)*2;
+      poly(shade, X+8,Y, X,Y-2, X-6,Y, X-10,Y-3+w, X-10,Y+3+w, X-6,Y, X,Y+2);
+    }
+    g.restore();
+  }
+
   const lamp = new Float32Array(3);
   const canvasOcean = window.createOcean;
   window.createOcean = (g, S) => {
-    const fx = canvasOcean(g,S), begin = fx.begin, terrain = fx.terrain;
+    const fx = canvasOcean(g,S), begin = fx.begin, water = fx.water, terrain = fx.terrain;
     const status = document.getElementById('renderer'), toggle = document.getElementById('gpu');
     let enabled = true, ready = false, failed = false, level = 0, time = 0, gpu;
     let verifyDraw = true;
-    let renderer, sea, map, pixels, stage, world, dive, flow;
+    let renderer, sea, map, pixels, stage, world, dive, flow, uniforms;
     function label() {
       const active = enabled && ready && level === 2;
       status.textContent = active ? 'PixiJS · WebGL' : 'Canvas · ' + (failed ? 'WebGL unavailable' : level !== 2 ? 'reduced effects' : enabled ? 'loading' : 'selected');
@@ -115,11 +186,13 @@
       const shader = P.Shader.from({gl:{vertex,fragment}, resources:{
         uSea:sea, uRock:map,
         waterUniforms:{
+          uEntry:{value:-1,type:'f32'},
           uLamp:{value:lamp,type:'vec3<f32>'},
           uView:{value:world,type:'vec4<f32>'}, uDive:{value:dive,type:'vec4<f32>'},
           uFlow:{value:flow,type:'vec4<f32>'}, uGrid:{value:new Float32Array([S.W,S.H,S.T]),type:'vec3<f32>'}
         }
       }});
+      uniforms = shader.resources.waterUniforms.uniforms;
       stage = new P.Container();
       stage.addChild(new P.Mesh({geometry:new P.MeshGeometry(),shader}));
       ready = true; label();
@@ -150,6 +223,8 @@
         }
         if (dirty) map.update();
       }
+      uniforms.uEntry =
+        !base && !s.bell && (diving || window.DeepBean.mode === 'pause') ? s.t : -1;
       sea.update();
       renderer.render(stage);
       // A failed program may report a GL error without throwing in Pixi.
@@ -166,6 +241,12 @@
       if (quality !== level) { level = quality; label(); }
       if (quality === 2 && !gpu) gpu = start().catch(fallback);
       return quality;
+    };
+    fx.water = (s,cam,hw,hh,dt,base,fight) => {
+      if (enabled && ready && level === 2 && !base && !fight && !s.lair && cam.y-hh < 600) {
+        passage(g, cam, hw, hh, time, S.W * S.T / 2);
+      }
+      water(s,cam,hw,hh,dt,base,fight);
     };
     fx.terrain = (s,cam,hw,hh,dt,k,diving,base) => {
       const active = enabled && ready && level === 2;
