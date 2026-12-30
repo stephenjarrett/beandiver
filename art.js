@@ -669,7 +669,8 @@
       // loaded: under 0 the spear is out; 0 to 1 it is being pushed home, grey; at 1 it is ready, in colour
       if (FIT.triple) for (const y of FIT.triple > 1 ? [-12, -6.5, 6.5, 12] : [-6.5, 6.5]) { poly('#26343d', -2, y - 1.6, 15, y - 1.6, 15, y + 1.6, -2, y + 1.6); if (loaded >= 1) { c.save(); c.translate(0, y); spear(tip, 26); c.restore(); } }
       if (FIT.storm) { poly('#3fb4d8', 6, -5.5, 9, -5.5, 9, 5, 6, 5); poly('#b8fbff', 13, -5.5, 16, -5.5, 16, 5, 13, 5); } // coils
-      if (FIT.heavy) { poly('#26343d', -6, -5, 18, -5, 18, 4.5, -6, 4.5); poly('#8fa5b1', -6, -5, 18, -5, 18, -2.6, -6, -2.6); if (FIT.heavy > 1) for (const x of [-2, 5, 12]) poly('#ffd042', x, -5.6, x + 2.4, -5.6, x + 2.4, 5, x, 5); if (loaded >= 1) { c.save(); c.translate(26, 0); c.scale(1.7, 1.7); spear(tip, 8); c.restore(); } }
+      if (FIT.heavy) { poly('#26343d', -6, -5, 18, -5, 18, 4.5, -6, 4.5); poly('#8fa5b1', -6, -5, 18, -5, 18, -2.6, -6, -2.6); if (FIT.heavy > 1) for (let i = 1; i < FIT.heavy; i++) { const x = 19 - i * 5.5; poly('#ffd042', x, -5.6, x + 2.4, -5.6, x + 2.4, 5, x, 5); } // a gold band for each fish it goes through
+      if (loaded >= 1) { c.save(); c.translate(26, 0); c.scale(1.7, 1.7); spear(tip, 8); c.restore(); } }
       if (FIT.storm && loaded >= 1) for (let i = 0; i < (FIT.storm > 1 ? 6 : 3); i++) jag(26, 0, 26 + Math.cos(t * 5 + i * 2.1) * 11, Math.sin(t * 5 + i * 2.1) * 11, t, 3, i, '#b8fbff', 1.6);
       if (loaded >= 1) { if (!FIT.heavy) spear(tip, 30); } else if (loaded >= 0) spear('#6f8088', 45 - 15 * (Math.floor(loaded * 4) + Math.min(1, loaded * 4 % 1 * 2)) / 4);
       poly('#e8702a', -7, 3, 2, 0, 4, 4, -5, 7); poly('#26343d', -7, -2.5, 17, -2.5, 17, 2, -7, 2); poly('#4d6472', -7, -2.5, 17, -2.5, 17, -0.6, -7, -0.6); poly('#26343d', -1, 2, 3, 2, 1, 7, -3, 7); poly(loaded >= 1 ? tip : '#6f8088', 11, -4, 14, -4, 14, 3, 11, 3);

@@ -675,9 +675,9 @@
     const path = k => {
       const K = S.KIT[k], lv = S.kitLv(save, k), on = S.kitOn(save, k) > 0, base = S.GEAR[K.of].name.toLowerCase();
       if (!S.kitShown(save, k)) return `<li class="un" data-p="${k}"><div class="in"><canvas width="144" height="92"></canvas><span><b>???</b><small>${S.kitHint(k)} to find out</small></span></div></li>`;
-      const can = lv ? !on : save.money >= K.cost, up = lv === 1, rich = save.money >= K.more.cost;
-      return `<li data-p="${k}" class="${on ? 'on' : ''}"><button class="in ${can ? 'can' : ''}" data-x="${k}" ${lv ? `aria-pressed="${on}"` : ''} ${can || on ? '' : 'aria-disabled="true"'}><canvas width="144" height="92"></canvas><span><b><span>${K.name}${fresh(k)}</span><em>${lv ? (on ? 'On' : 'Put on') : '$' + K.cost.toLocaleString()}</em></b>${rank(lv)}<small>${K.about}</small>${lv > 1 ? `<small>${K.more.about}</small>` : ''}</span></button>` +
-        (up ? `<button class="hone ${rich ? 'can' : ''}" data-h="${k}" ${rich ? '' : 'aria-disabled="true"'}><b><span>Improve</span><em>$${K.more.cost.toLocaleString()}</em></b><small>${K.more.about}</small></button>` : '') + '</li>';
+      const can = lv ? !on : save.money >= K.cost, up = S.rung(k, lv), rich = up && save.money >= up.cost, has = S.rung(k, lv - 1);
+      return `<li data-p="${k}" class="${on ? 'on' : ''}"><button class="in ${can ? 'can' : ''}" data-x="${k}" ${lv ? `aria-pressed="${on}"` : ''} ${can || on ? '' : 'aria-disabled="true"'}><canvas width="144" height="92"></canvas><span><b><span>${K.name}${fresh(k)}</span><em>${lv ? (on ? 'On' : 'Put on') : '$' + K.cost.toLocaleString()}</em></b>${rank(lv)}<small>${K.about}</small>${has ? `<small>${has.about}</small>` : ''}</span></button>` +
+        (up ? `<button class="hone ${rich ? 'can' : ''}" data-h="${k}" ${rich ? '' : 'aria-disabled="true"'}><b><span>Improve</span><em>$${up.cost.toLocaleString()}</em></b><small>${up.about}</small></button>` : '') + '</li>';
     };
     $('gear').innerHTML = RACK.filter(k => !S.ARMS.includes(k) && S.shown(save, k)).map(card).join('') + shut.slice(0, 2).map(k => `<div class="un"><b>???</b><small>${S.hint(k)} to find out</small></div>`).join(''); // only what is next, so there is always something to swim for
     const open = save.felled.pincher || save.won || Object.keys(save.kit || {}).length;

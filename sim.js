@@ -438,7 +438,7 @@
     fang: { name: 'Twin fangs', of: 'knife', cost: 1500, foe: 1, about: 'Two knives. Stabs twice as fast', more: { cost: 6000, about: 'Every fourth stab hits twice as hard' } },
     saw: { name: 'Jagged edge', of: 'knife', cost: 2400, foe: 2, about: 'Cuts bleed, for almost as much again', more: { cost: 7000, about: 'Bleeding fish swim at half speed' } },
     triple: { name: 'Triple barrel', of: 'harpoon', cost: 2600, foe: 1, about: 'Fires three spears at once', more: { cost: 8000, about: 'Two more spears, five in all' } },
-    heavy: { name: 'Heavy bolt', of: 'harpoon', cost: 3200, foe: 2, about: 'One big spear that hits 70% harder', more: { cost: 9000, about: 'Goes straight through the first fish and brings both back' } },
+    heavy: { name: 'Heavy bolt', of: 'harpoon', cost: 3200, foe: 2, about: 'One big spear that hits 70% harder', more: { cost: 9000, about: 'Goes straight through the first fish and brings both back' }, then: [{ cost: 18000, about: 'Goes through two fish and into a third' }, { cost: 32000, about: 'Goes through three fish and into a fourth' }, { cost: 55000, about: 'Goes through four fish and into a fifth' }] },
     storm: { name: 'Storm tip', of: 'harpoon', cost: 5200, won: true, about: 'Lightning jumps from what you hit to three more fish', more: { cost: 14000, about: 'Jumps to six, and leaves hunters dazed' } },
     guard: { name: 'Shell guard', of: 'trident', cost: 2800, foe: 1, about: 'Each stab braces you: a third less harm for three seconds', more: { cost: 7500, about: 'Fish that bite you while you are braced get stabbed back' } },
     tide: { name: 'Tidebreaker', of: 'trident', cost: 3400, foe: 2, about: 'Every third stab throws a wave that knocks everything back', more: { cost: 9000, about: 'The wave comes every second stab instead' } },
@@ -448,6 +448,7 @@
     silk: { name: 'Silk mesh', of: 'net', cost: 3600, foe: 2, about: 'Netted fish sell for a quarter more', more: { cost: 9000, about: 'They also weigh half as much' } },
   };
   const ARMS = ['knife', 'harpoon', 'net', 'trident'], paths = of => Object.keys(KIT).filter(k => KIT[k].of === of);
+  const rung = (k, lv) => lv < 1 ? undefined : [KIT[k].more, ...(KIT[k].then || [])][lv - 1]; // what a path at this level can become next
   const kitLv = (save, k) => +(save.kit || {})[k] || 0;
   const kitShown = (save, k) => kitLv(save, k) > 0 || (KIT[k].of === 'knife' || save.gear[KIT[k].of] > 0) && (save.won || !KIT[k].won && !!(save.felled || {})[MINIS[KIT[k].foe]]);
   const kitHint = k => KIT[k].won ? 'Beat the Old Gulper' : `Beat ${FISH[MINIS[KIT[k].foe]].name}`;
@@ -463,8 +464,8 @@
     save.money -= KIT[k].cost; save.kit[k] = 1; save.fit[KIT[k].of] = k; return 'new';
   }
   function hone(save, k) {
-    const cost = KIT[k].more.cost; if (kitLv(save, k) !== 1 || save.money < cost) return false;
-    refit(save); save.money -= cost; save.kit[k] = 2; save.fit[KIT[k].of] = k; return true;
+    const lv = kitLv(save, k), up = rung(k, lv); if (!up || save.money < up.cost) return false;
+    refit(save); save.money -= up.cost; save.kit[k] = lv + 1; save.fit[KIT[k].of] = k; return true;
   }
   function buy(save, k) {
     const p = price(save, k);
@@ -1081,7 +1082,7 @@
       const dx = p.x - h.x, dy = p.y - h.y, d = Math.hypot(dx, dy) || 1, kg = h.got.reduce((n, q) => n + q.item.kg, 0) + (h.fry || []).length;
       h.open += (0.3 + 0.35 * Math.min(1, h.got.length / 8) - h.open) * Math.min(1, 9 * dt); h.crank += dt * 4;
       h.v += (430 * quick / (1 + kg / 40) - h.v) * Math.min(1, 6 * dt); const go = h.v * dt;
-      if (d <= go + 34) { s.shot = null; s.reload = s.seat = G.seat / quick; h.got.forEach((q, i) => { q.t = 0.2 - i * 0.07; q.netted = false; q.many = h.got.length > 2; }); s.events.push({ e: 'netted', x: h.x, y: h.y, n: h.got.length, fry: (h.fry || []).length, worth: h.got.reduce((n, q) => n + q.item.value, 0) }); return; }
+      if (d <= go + 34) { s.shot = null; s.reload = s.seat = G.seat / quick; h.got.forEach((q, i) => { q.t = 0.2 - i * Math.min(0.07, 0.8 / h.got.length); q.netted = false; q.home = true; q.many = h.got.length > 2; }); s.events.push({ e: 'netted', x: h.x, y: h.y, n: h.got.length, fry: (h.fry || []).length, worth: h.got.reduce((n, q) => n + q.item.value, 0) }); return; }
       h.x += dx / d * go; h.y += dy / d * go;
     } else for (let left = CAST * (quick > 1 ? 1.5 : 1) * (1 - 0.45 * h.gone / G.range[h.net]) * dt; left > 0 && !h.back; left -= 6) {
       h.x += h.dx * 6; h.y += h.dy * 6; h.gone += 6; h.open = Math.min(1, h.gone / 110);
@@ -1150,7 +1151,7 @@
   function stepShot(s, dt) {
     const h = s.shot, p = s.p; s.using = h.net ? 'net' : 'harpoon';
     if (h.net) return stepNet(s, dt);
-    if (h.strung) { h.strung.x = h.x - h.dx * 16; h.strung.y = h.y - h.dy * 16; }
+    (h.strung || []).forEach((q, i, all) => { const k = 16 * (all.length - i); q.x = h.x - h.dx * k; q.y = h.y - h.dy * k; }); // threaded along the line, the first one last
     if (h.back) {
       const dx = p.x - h.x, dy = p.y - h.y, d = Math.hypot(dx, dy) || 1, was = Math.floor(h.crank);
       h.t += dt;
@@ -1162,7 +1163,7 @@
       }
       h.sink += ((d > 90 ? 34 : 0) - h.sink) * Math.min(1, 5 * dt); // hangs a little on a long line
       const go = h.v * (1 + 0.45 * Math.sin(h.crank * 6.283)) * dt;
-      if (d <= go + 34) { if (h.strung) { h.strung.netted = false; h.strung.t = 0.2; } s.shot = null; s.reload = s.seat = Math.max(s.reload, SEAT); s.events.push({ e: 'dock', x: h.x, y: h.y }); }
+      if (d <= go + 34) { for (const q of h.strung || []) { q.netted = false; q.t = 0.2; q.home = true; } s.shot = null; s.reload = s.seat = Math.max(s.reload, SEAT); s.events.push({ e: 'dock', x: h.x, y: h.y }); }
       else { h.x += dx / d * go; h.y += dy / d * go + h.sink * dt; }
       if (h.haul) { h.haul.x = h.x; h.haul.y = h.y; if (!s.shot) h.haul.t = Math.max(h.haul.t, 0.3); }
       return;
@@ -1170,12 +1171,12 @@
     const power = Math.round(s.harpoon * (s.kit.heavy ? 1.7 : 1));
     for (let left = SPEAR * dt; left > 0 && !h.back; left -= 6) { // short hops, so nothing is skipped over
       h.x += h.dx * 6; h.y += h.dy * 6; h.gone += 6;
-      const f = s.fish.find(q => q !== h.past && near(q, h.x, h.y).gap < 5);
+      const f = s.fish.find(q => !(h.past && (h.past.includes(q) || s.t - (q.born ?? -9) < 0.25)) && near(q, h.x, h.y).gap < 5);
       const shy = s.fish.find(q => FISH[q.kind].dodge && s.t > (q.wary || 0) && Math.hypot(q.x - h.x, q.y - h.y) < 62 && h.gone > 40);
       if (shy) { const k = (shy.y - h.y) * h.dx - (shy.x - h.x) * h.dy < 0 ? -1 : 1; shy.wary = s.t + 4; shy.burst = 0.35; shy.vx = -h.dy * k * 520; shy.vy = h.dx * k * 520; s.events.push({ e: 'dodge', x: shy.x, y: shy.y }); }
       if (f && f !== shy) {
         const got = strike(s, f, power, true); if (f.hp <= 0) s.fish = s.fish.filter(q => q !== f);
-        if (s.kit.heavy > 1 && !h.past && FISH[f.kind].mini === undefined) { h.past = f; if (got) { got.netted = true; h.strung = got; } } // on through
+        if (s.kit.heavy > 1 && (h.past || []).length < s.kit.heavy - 1 && FISH[f.kind].mini === undefined) { (h.past = h.past || []).push(f); if (got) { got.netted = true; (h.strung = h.strung || []).push(got); } } // on through
         else { h.haul = got; h.back = true; if (s.kit.storm) arcs(s, f); }
       }
       else if (strikeBoss(s, h.x, h.y, h.x + h.dx * (s.boss.st === 'stun' ? 45 : 1), h.y + h.dy * (s.boss.st === 'stun' ? 45 : 1), power, true)) h.back = true;
@@ -2809,6 +2810,10 @@
       const dx = p.x - d.x, dy = p.y - d.y, r = Math.hypot(dx, dy) || 1;
       if (d.left) { if (r > 130) d.left = false; if (!solidAt(s, d.x, d.y + 10)) d.y += 60 * dt; continue; } // dropped on purpose: leave it be until you come back
       if (d.eaten && !s.boss.in && !solidAt(s, d.x, d.y + 10)) d.y += 60 * dt; // out of the whale, it sinks
+      if (d.home) { // your own catch, brought all the way: it comes to you wherever you go, and only a full bag stops it
+        if (!room(s, d.item)) { d.home = false; if (!d.told) { d.told = true; s.events.push({ e: 'full' }); } }
+        else if (d.t > 0.25) { const go = Math.min(r, (460 + Math.hypot(p.vx, p.vy)) * dt); d.x += dx / r * go; d.y += dy / r * go; if (r - go < 20 && collect(s, d)) gone.add(d); continue; }
+      }
       const wanted = r < 80 && room(s, d.item);
       if (d.t > 0.25 && r < 80 && wanted) { d.x += dx / r * 260 * dt; d.y += dy / r * 260 * dt; }
       if (d.t > 0.25 && r < 20) {
@@ -2839,6 +2844,6 @@
     s.bolts = s.bolts.filter(b => !solidAt(s, b.x, b.y));
   }
 
-  const api = { SONG, compose, reloads, nearly, KRAKEN, KR, summons, soft, limbAt, ARMS, paths, kitLv, refit, hone, GOLDEN, GILDED, GANGS, AWARDS, progress, award, perk, knots, KIT, kitShown, kitHint, kitOn, outfit, WARDENS, warden, bits, jets, JET, HEAD, TAIL, SWARM, EEL, organs, eelR, atRock, OPEN, shown, unlocked, hint, petLv, petName, raise, PETS, tame, heel, fits, shoal, strike, sparking, veiled, soaked, WHALE, cavity, girth, within, beyond, tide, blow, heart, SQUID, limb, hide, moor, berth, TROPHIES, trophyOf, trophies, REMATCH, GUARD, foes, deepOf, dropRow, below, sink, drift, bore, stack, settle, cross, LAIR, STEP_DOWN, RING, WORM, track, locate, wrap, LAYERS, GATE, MINIS, BORDERS, isMini, layer, level, suitHp, stops, claim, LIVES, dwell, T, W, H, M_PER_TILE, ZONES, ARENA, ORES, FISH, FINDS, SCHOOL, SPAWNS, FIND_SPAWNS, CATALOG, TIER, clamOpen, load, strain, swim, GEAR, BEDROCK, BRX, BRY, idx, zoneAt, rng, generate, flood, newSave, stat, toughness, price, buy, finish, startDive, step, near, BODY, YOU, target, lead, solidAt, sees, bossEye, bossMouth };
+  const api = { rung, SONG, compose, reloads, nearly, KRAKEN, KR, summons, soft, limbAt, ARMS, paths, kitLv, refit, hone, GOLDEN, GILDED, GANGS, AWARDS, progress, award, perk, knots, KIT, kitShown, kitHint, kitOn, outfit, WARDENS, warden, bits, jets, JET, HEAD, TAIL, SWARM, EEL, organs, eelR, atRock, OPEN, shown, unlocked, hint, petLv, petName, raise, PETS, tame, heel, fits, shoal, strike, sparking, veiled, soaked, WHALE, cavity, girth, within, beyond, tide, blow, heart, SQUID, limb, hide, moor, berth, TROPHIES, trophyOf, trophies, REMATCH, GUARD, foes, deepOf, dropRow, below, sink, drift, bore, stack, settle, cross, LAIR, STEP_DOWN, RING, WORM, track, locate, wrap, LAYERS, GATE, MINIS, BORDERS, isMini, layer, level, suitHp, stops, claim, LIVES, dwell, T, W, H, M_PER_TILE, ZONES, ARENA, ORES, FISH, FINDS, SCHOOL, SPAWNS, FIND_SPAWNS, CATALOG, TIER, clamOpen, load, strain, swim, GEAR, BEDROCK, BRX, BRY, idx, zoneAt, rng, generate, flood, newSave, stat, toughness, price, buy, finish, startDive, step, near, BODY, YOU, target, lead, solidAt, sees, bossEye, bossMouth };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
